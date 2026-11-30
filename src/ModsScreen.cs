@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using MelonLoader;
+using UnityEngine;
+
+namespace ModHaacks
+{
+    // The Mod Haacks screen, opened from the "Mods" row in the in-game Misc menu.
+    //
+    // It copies the toolkit's Settings pages (SettingsScreen.Draw, toolkit build 2026-11-20): a 720-wide panel centred on
+    // the 1280x720 canvas, title 14 px from the top, rows 640x56 starting 60 px down and 66 px apart, at most 8 rows
+    // shown with the Settings scroll arrows, a hint line under the rows in the Heading style. Focused rows use the
+    // CellFocus frame and the "Dark" text styles, exactly as the Settings rows do.
+    //
+    // 0.1.0 is read-only: one row for Masterpiece Reborn, one for MelonLoader, one per mod and plugin MelonLoader loaded
+    // (name on the left, version on the right), then Done. Up/down moves (wrapping like Settings), Confirm on Done or
+    // Cancel anywhere closes it, a click on a row selects it.
+    //
+    // It plugs into the toolkit as an ISubScreen: the Misc menu calls Enter once, then Tick every frame until Tick
+    // returns false (closed), and Draw from OnGUI. Every call is wrapped so a problem closes the screen and logs once
+    // instead of disturbing the game's menu.
+    internal class ModsScreen : DQ8MR.Mods.Toolkit.ISubScreen
+    {
+        private const float CanvasH = 720f;
+        private const float PanelX = 280f, PanelW = 720f;
+        private const float RowX = PanelX + 40f, RowW = 640f, RowH = 56f, RowStep = 66f, RowTop = 60f;
+        private const int MaxVisible = 8;
+        private const string Hint = "Switching mods on and off comes in the next version.";
+
+        // John wanted the second "a" of Haacks raised and smaller. The game's font has no superscript letter, so the title
+        // is drawn in three pieces; set this to false for a plain title.
+        private static readonly bool RaisedA = true;
+
+        private class Row
+        {
+            public string Name;
+            public string Value;
+            public bool Done;
+        }
+
+        private readonly List<Row> _rows = new List<Row>();
+        private object _nav;
+        private object _clicks;
+        private int _cursor;
+        private int _scroll;
+        private bool _failed;
+        private GUIStyle _titleBig, _titleSmall;
+        private bool _loggedTitle;
+
+        public void Enter()
+        {
+            try
+            {
+                _failed = false;
+                if (_nav == null)
+                {
+                    _nav = ToolkitUi.NewNav();
+                    _clicks = ToolkitUi.NewClicks();
+                }
+                ToolkitUi.ResetNav(_nav);
+                BuildRows();
+                _cursor = 0;
+                _scroll = 0;
+                MelonLogger.Msg("Mods screen opened: " + (_rows.Count - 1) + " entries");
+                foreach (Row r in _rows)
+                {
+                    if (!r.Done) MelonLogger.Msg("  " + r.Name + " | " + r.Value);
+                }
+            }
+            catch (Exception e)
+            {
+                Fail("Enter", e);
+            }
+        }
+
+        private void BuildRows()
+        {
+            _rows.Clear();
+            _rows.Add(new Row { Name = "Masterpiece Reborn", Value = ToolkitUi.Loc("Required") });
+            _rows.Add(new Row { Name = "MelonLoader", Value = "v" + BuildInfo.Version });
+            foreach (MelonPlugin p in MelonPlugin.RegisteredMelons) AddMelon(p);
+            foreach (MelonMod m in MelonMod.RegisteredMelons) AddMelon(m);
+            _rows.Add(new Row { Name = ToolkitUi.Loc("Done"), Done = true });
+        }
+
+        private void AddMelon(MelonBase melon)
+        {
+            string name = melon.Info != null ? melon.Info.Name : melon.GetType().Name;
+            string version = melon.Info != null ? melon.Info.Version : "";
+            _rows.Add(new Row { Name = name, Value = string.IsNullOrEmpty(version) ? "" : "v" + version });
+        }
+
+        public bool Tick()
+        {
+            if (_failed) return false;
+            try
+            {
+                int n = _rows.Count;
+                int click = ToolkitUi.TakeClick(_clicks);
+                int dx, dy;
+                bool confirm, cancel;
+                ToolkitUi.ReadNav(_nav, out dx, out dy, out confirm, out cancel);
+                if (click >= 0 && click < n)
+                {
+                    _cursor = click;
+                    return Activate();
+                }
+                if (cancel)
+                {
+                    MelonLogger.Msg("Mods screen closed (Back)");
+                    return false;
+                }
+                if (dy != 0)
+                {
+                    _cursor = (_cursor + dy + n) % n;
+                    return true;
+                }
+                if (confirm) return Activate();
+                return true;
+            }
+            catch (Exception e)
+            {
+                Fail("Tick", e);
+                return false;
+            }
+        }
+
+        // Confirm or a click on a row. Only Done does anything in 0.1.0.
+        private bool Activate()
+        {
+            if (!_rows[_cursor].Done) return true;
+            MelonLogger.Msg("Mods screen closed (Done)");
+            return false;
+        }
+
+        public void Draw(DQ8MR.Mods.Toolkit.OverlaySkin k)
+        {
+            if (_failed) return;
+            try
+            {
+                int n = _rows.Count;
+                _scroll = ToolkitUi.Scroll(_scroll, _cursor, n);
+                int shown = Mathf.Min(n, MaxVisible);
+                float panelH = 64f + shown * RowStep + 40f + 30f; // Settings' height, plus room for the hint line
+                float py = (CanvasH - panelH) * 0.5f;
+                ToolkitUi.DrawTexture(k, new Rect(PanelX, py, PanelW, panelH), ToolkitUi.Texture(k, "Panel"));
+                DrawTitle(k, new Rect(PanelX, py + 14f, PanelW, 32f));
+                ToolkitUi.DrawScrollHints(k, PanelX, py, shown, _scroll, n);
+
+                GUIStyle label = ToolkitUi.Style(k, "Label"), labelFocus = ToolkitUi.Style(k, "LabelFocus");
+                GUIStyle left = ToolkitUi.Style(k, "TextLeft"), right = ToolkitUi.Style(k, "TextRight");
+                GUIStyle leftDark = ToolkitUi.Style(k, "TextLeftDark"), rightDark = ToolkitUi.Style(k, "TextRightDark");
+                Texture2D cell = ToolkitUi.Texture(k, "Cell"), cellFocus = ToolkitUi.Texture(k, "CellFocus");
+                for (int i = _scroll; i < _scroll + shown && i < n; i++)
+                {
+                    Rect r = new Rect(RowX, py + RowTop + (i - _scroll) * RowStep, RowW, RowH);
+                    ToolkitUi.AddClick(_clicks, r, i);
+                    bool focus = i == _cursor;
+                    ToolkitUi.DrawTexture(k, r, focus ? cellFocus : cell);
+                    Row row = _rows[i];
+                    if (row.Done) GUI.Label(r, row.Name, focus ? labelFocus : label);
+                    else ToolkitUi.DrawValues(r, row.Name, row.Value, focus ? leftDark : left, focus ? rightDark : right);
+                }
+                GUI.Label(new Rect(PanelX, py + RowTop + shown * RowStep + 4f, PanelW, 26f), ToolkitUi.Loc(Hint), ToolkitUi.Style(k, "Heading"));
+            }
+            catch (Exception e)
+            {
+                Fail("Draw", e);
+            }
+        }
+
+        // "MOD HAACKS" in the game's title style (the game writes top-level menu titles in capitals, like MISC. and
+        // SETTINGS), with the second A smaller and raised.
+        private void DrawTitle(object k, Rect area)
+        {
+            GUIStyle title = ToolkitUi.Style(k, "Title");
+            if (!RaisedA)
+            {
+                GUI.Label(area, "MOD HAACKS", title);
+                return;
+            }
+            if (_titleBig == null)
+            {
+                _titleBig = new GUIStyle(title);
+                _titleBig.alignment = TextAnchor.UpperLeft;
+                _titleBig.padding = new RectOffset(0, 0, 0, 0);
+                _titleBig.margin = new RectOffset(0, 0, 0, 0);
+                _titleBig.wordWrap = false;
+                _titleBig.clipping = TextClipping.Overflow;
+                _titleSmall = new GUIStyle(_titleBig);
+                int size = title.fontSize > 0 ? title.fontSize : Mathf.RoundToInt(_titleBig.lineHeight);
+                _titleSmall.fontSize = Mathf.Max(8, Mathf.RoundToInt(size * 0.62f));
+            }
+            float w1 = _titleBig.CalcSize(new GUIContent("MOD HA")).x;
+            float wa = _titleSmall.CalcSize(new GUIContent("A")).x;
+            float w2 = _titleBig.CalcSize(new GUIContent("CKS")).x;
+            float bigH = _titleBig.CalcSize(new GUIContent("MOD HA")).y;
+            float x = area.x + (area.width - (w1 + wa + w2)) * 0.5f;
+            // Where the original style would put the text inside the 32 px title area, so the title sits where the
+            // game's own titles do.
+            float top = area.y;
+            switch (title.alignment)
+            {
+                case TextAnchor.MiddleLeft:
+                case TextAnchor.MiddleCenter:
+                case TextAnchor.MiddleRight:
+                    top = area.y + (area.height - bigH) * 0.5f;
+                    break;
+                case TextAnchor.LowerLeft:
+                case TextAnchor.LowerCenter:
+                case TextAnchor.LowerRight:
+                    top = area.yMax - bigH;
+                    break;
+                default:
+                    top = area.y + title.padding.top;
+                    break;
+            }
+            GUI.Label(new Rect(x, top, w1 + 2f, bigH), "MOD HA", _titleBig);
+            GUI.Label(new Rect(x + w1, top + 1f, wa + 2f, bigH), "A", _titleSmall);
+            GUI.Label(new Rect(x + w1 + wa, top, w2 + 2f, bigH), "CKS", _titleBig);
+            if (!_loggedTitle)
+            {
+                _loggedTitle = true;
+                MelonLogger.Msg("title: font size " + title.fontSize + ", small A " + _titleSmall.fontSize + ", alignment " + title.alignment + ", widths " + w1 + "+" + wa + "+" + w2);
+            }
+        }
+
+        private void Fail(string where, Exception e)
+        {
+            Exception inner = e.InnerException ?? e;
+            if (!_failed) MelonLogger.Warning("Mods screen " + where + " failed, closing it: " + inner.GetType().Name + ": " + inner.Message);
+            _failed = true;
+        }
+    }
+}
