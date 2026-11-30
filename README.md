@@ -31,7 +31,35 @@ Works on Windows and under Wine (for example DroidDeck on the AYN Thor).
 
 ## Install
 
-Put `ModHaacks-verX.Y.Z.dll` in the game's `Mods` folder. Remove older versions of it from that folder first.
+1. Remove older Mod Haacks DLLs from `Mods` and `Plugins`.
+2. Put `ModHaacks-verX.Y.Z.dll` in the game's `Mods` folder and `ModHaacksLoader-verX.Y.Z.dll` in its `Plugins` folder (the release zip is laid out that way: extract it into the game folder).
+
+## Adding mods
+
+Make a folder called `ModHaacks` next to `DQ8MR.exe`, and give each mod its own folder inside it, laid out like the game folder:
+
+```
+ModHaacks/
+  Super High Tension Hair/
+    DQ8MR_Data/assets/Data/chara/c001_high1.unity3d
+  Metal King Armour/
+    DQ8MR/...            (a download that keeps everything in a DQ8MR folder works as it is)
+  Title Language Pack/
+    TitleLanguagePack.dll
+    TitleLanguagePackAssets/...   (a DLL on its own, and folders next to it, go to Mods)
+```
+
+Optional `mod.txt` in a mod's folder:
+
+```
+name = Super High Tension Hair
+author = Napstio
+nexus = https://www.nexusmods.com/dragonquestviii/mods/3
+```
+
+Switch mods in the game (Misc → Mods); changes apply the next time you start the game. **If you installed a mod by hand before, put the original game files back first**, or Mod Haacks will treat the mod's file as the original.
+
+Mod Haacks never touches `DQ8MR_Data/Managed` (the port's code) or your saves.
 
 ## How it was done
 

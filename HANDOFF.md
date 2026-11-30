@@ -3,10 +3,9 @@
 Read this first when picking the project up in a new session. Design notes, the Nexus mod survey and the toolkit's layout numbers are in `docs/design.md`.
 
 ## Current state (2026-11-29)
-- Latest DLL: **0.1.0**. The "Mods" row in the Misc menu opens the Mod Haacks screen (Settings style, title "MOD HAACKS" with a small raised A), listing Masterpiece Reborn, MelonLoader and every loaded plugin and mod with its version. Read-only.
-- Checked before release: builds with `build.sh`; loads against the real `Assembly-CSharp.dll` (toolkit build 2026-11-20) in a Mono harness; `ModsScreen` implements the internal `ISubScreen`; all toolkit lookups in `ToolkitUi.Init` resolve; the Harmony postfix attaches to `MiscScreen.BuildOptions`. Drawing can't be checked outside Unity.
-- Waiting for: John's Windows test with screenshots (row placement, title with the raised A, rows, scrolling if more than 8 entries, Back and Done), then the Thor.
-- Prepared on branch `next` (not released, waiting for John's 0.1.0 result): the switching engine (`src/Engine`, 44 offline checks pass, see docs/design.md), the Mod Haacks Loader plugin (`loader/`), and the screen listing ModHaacks mods with On/Off, conflict refusal naming the other mod, and Needs setup / Can't use rows. Builds as ModHaacks-ver0.2.0.dll (Mods) + ModHaacksLoader-ver0.2.0.dll (Plugins). Proposed as one release because switches without the loader do nothing. In-game setup of loose files (engine ready) and the details view with the Nexus link come after.
+- Latest: **0.2.0** = ModHaacks-ver0.2.0.dll (Mods) + ModHaacksLoader-ver0.2.0.dll (Plugins). Lists ModHaacks mods with On/Off; the loader applies switches at start (OnPreModsLoaded) and exit; conflicts refused naming the other mod; Needs setup / Can't use rows. Engine: 44 offline checks pass (tests/run.sh); both DLLs load against the real game files. Awaiting John's Windows test.
+- 0.1.0 tested on Windows by John (2026-11-29): Mods row appears above Return to Title Screen (after the Save manager row), screen opens, Back and Done close it, title "MOD HAACKS" with the small A drawn (font 20, small A 12, MiddleCenter). Fixed in 0.2.0: the hint line sat on the panel's left border (Heading style is left-aligned, no padding), now centred within the rows' width.
+- Noticed in John's log, not ours: long "present" stalls whenever he took screenshots or left the game in the background (DualScreenBridge reported 0 ms of its own); DualScreenBridge logs "bridge not connected" every 5 s on Windows without DroidDeck (worth quietening in that project).
 - Next (one at a time): list mods in `ModHaacks/` with On/Off; the startup plugin that applies switches with verified backups; conflict blocking; "Needs setup" with automatic placement and a folder picker; the hand-off so the Save Manager and DualScreenBridge appear here.
 
 ## Working agreements
@@ -29,3 +28,4 @@ Read this first when picking the project up in a new session. Design notes, the 
 
 ## Release history
 - 0.1.0 (2026-11-29): Mods row and read-only Mod Haacks screen.
+- 0.2.0 (2026-11-29): On/Off for ModHaacks mods, Mod Haacks Loader plugin, conflict refusal, centred hint.

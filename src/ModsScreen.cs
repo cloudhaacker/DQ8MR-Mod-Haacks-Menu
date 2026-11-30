@@ -51,7 +51,7 @@ namespace ModHaacks
         private int _cursor;
         private int _scroll;
         private bool _failed;
-        private GUIStyle _titleBig, _titleSmall;
+        private GUIStyle _titleBig, _titleSmall, _hint;
         private bool _loggedTitle;
         private List<ModInfo> _mods = new List<ModInfo>();
         private ModState _state;
@@ -262,7 +262,16 @@ namespace ModHaacks
                     if (row.Done) GUI.Label(r, row.Name, focus ? labelFocus : label);
                     else ToolkitUi.DrawValues(r, row.Name, ValueOf(row), focus ? leftDark : left, focus ? rightDark : right);
                 }
-                GUI.Label(new Rect(PanelX, py + RowTop + shown * RowStep + 4f, PanelW, 26f), ToolkitUi.Loc(_notice ?? (_mods.Count == 0 ? HintNone : Pending() ? HintPending : HintIdle)), ToolkitUi.Style(k, "Heading"));
+                // The Heading style is left-aligned with no padding, which put the 0.1.0 hint on the panel's gold border
+                // (John's screenshot). A centred copy, kept within the rows' width, sits inside the panel.
+                if (_hint == null)
+                {
+                    _hint = new GUIStyle(ToolkitUi.Style(k, "Heading"));
+                    _hint.alignment = TextAnchor.MiddleCenter;
+                    _hint.wordWrap = false;
+                    _hint.clipping = TextClipping.Clip;
+                }
+                GUI.Label(new Rect(RowX, py + RowTop + shown * RowStep + 4f, RowW, 26f), ToolkitUi.Loc(_notice ?? (_mods.Count == 0 ? HintNone : Pending() ? HintPending : HintIdle)), _hint);
             }
             catch (Exception e)
             {
