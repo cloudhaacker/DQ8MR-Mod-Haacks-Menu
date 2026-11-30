@@ -132,6 +132,28 @@ namespace ModHaacks.Engine
             return null;
         }
 
+        // Every switched-on mod that changes one of this mod's files (the conflict pop-up offers to switch them off).
+        public List<ModInfo> ConflictsFor(ModInfo mod, List<ModInfo> all)
+        {
+            List<ModInfo> found = new List<ModInfo>();
+            foreach (ModInfo other in all)
+            {
+                if (other == mod || !Wants(other.Id)) continue;
+                bool clash = false;
+                foreach (ModFile a in mod.Files)
+                {
+                    foreach (ModFile b in other.Files)
+                    {
+                        if (GamePaths.Compare.Equals(a.Target, b.Target)) clash = true;
+                    }
+                    Placement p = PlacedAt(a.Target);
+                    if (p != null && GamePaths.Compare.Equals(p.Mod, other.Id)) clash = true;
+                }
+                if (clash) found.Add(other);
+            }
+            return found;
+        }
+
         private static string NameOf(string id, List<ModInfo> all)
         {
             foreach (ModInfo m in all)

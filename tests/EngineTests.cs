@@ -125,6 +125,9 @@ class EngineTests
         Console.WriteLine("Conflict: DQ4 hero uses the same file");
         ModState s = ModState.Load(game);
         Check(s.ConflictFor(Mod("DQ4 Hero"), ModLibrary.Scan(game)) == "Super High Tension Hair", "screen would block DQ4 hero, naming Super High Tension Hair");
+        List<ModInfo> clash = s.ConflictsFor(Mod("DQ4 Hero"), ModLibrary.Scan(game));
+        Check(clash.Count == 1 && clash[0].Id == "Super High Tension Hair", "the pop-up gets the hair mod to offer switching off");
+        Check(s.ConflictsFor(Mod("Metal King Armour"), ModLibrary.Scan(game)).Count == 0, "no conflict for a mod with its own new files");
         Want("DQ4 Hero", true); // as if state.txt were edited by hand
         r = Applier.Apply(game, "conflict");
         Check(r.Conflicts == 1 && Read("DQ8MR_Data/assets/Data/chara/c001_skin1.unity3d") == "original skin", "engine refuses too, and places none of DQ4's files");

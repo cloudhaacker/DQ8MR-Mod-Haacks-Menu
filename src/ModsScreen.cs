@@ -61,12 +61,24 @@ namespace ModHaacks
         private bool _loaderPresent;
         private ModsMenu.Page _child; // another mod's page while it is open
 
+        // The pop-up (John, 2026-11-29: a line at the bottom is easy to miss, and players could blame Mod Haacks
+        // instead of the two mods). Drawn like the DQ8MR Save Manager's pop-ups: dimmed game behind, the game's panel,
+        // the message, big buttons. Back closes it (same as the last button).
+        private const float PopW = 560f, PopItemH = 60f, PopItemStep = 68f;
+        private const int PopupClickBase = 1000;
+        private string _popText;
+        private string[] _popItems;
+        private Action[] _popActions;
+        private int _popCursor;
+        private GUIStyle _popTextStyle, _popItem, _popItemDark;
+
         public void Enter()
         {
             try
             {
                 _failed = false;
                 _child = null;
+                _popItems = null;
                 if (_nav == null)
                 {
                     _nav = ToolkitUi.NewNav();
@@ -169,19 +181,27 @@ namespace ModHaacks
         {
             if (m.Status != ModStatus.Ready)
             {
-                _notice = m.Status == ModStatus.NeedsSetup ? "Some of this mod's files aren't in game folders yet. Setup comes in a later version."
-                    : m.Status == ModStatus.Blocked ? "This mod changes files Mod Haacks must not touch." : "This mod's folder has no files.";
                 MelonLogger.Msg("not switching " + m.Id + ": " + m.Status + (m.Problem != null ? " (" + m.Problem + ")" : ""));
+                if (m.Status == ModStatus.NeedsSetup)
+                    Message(m.Name + " has files that aren't in folders like the game's, so Mod Haacks can't tell where they go.\n\nSetting them up in the game comes in a later version. For now, see \"Adding mods\" in the Mod Haacks README.");
+                else if (m.Status == ModStatus.Blocked)
+                    Message(m.Name + " would change files that Mod Haacks never touches, to keep your game safe:\n" + m.Problem + "\n\nIt stays off.");
+                else
+                    Message(m.Name + "'s folder has no files yet.");
                 return;
             }
             bool on = !_state.Wants(m.Id);
             if (on)
             {
-                string other = _state.ConflictFor(m, _mods);
-                if (other != null)
+                List<ModInfo> others = _state.ConflictsFor(m, _mods);
+                if (others.Count > 0)
                 {
-                    _notice = "Uses the same file as " + other + ". Switch that one off first.";
-                    MelonLogger.Msg("not switching on " + m.Id + ": conflicts with " + other);
+                    string names = Names(others);
+                    MelonLogger.Msg("conflict: " + m.Id + " changes the same game files as " + names + "; asking the player");
+                    OpenPopup(m.Name + " and " + names + " change the same game " + (m.Files.Count == 1 ? "file" : "files") + ", so only one of them can be on.",
+                        new[] { "Switch to " + m.Name, "Keep " + names },
+                        new Action[] { delegate { SwitchTo(m, others); }, delegate { MelonLogger.Msg("conflict: kept " + names); } },
+                        0);
                     return;
                 }
             }
@@ -189,6 +209,100 @@ namespace ModHaacks
             _state.Save();
             _notice = null;
             MelonLogger.Msg("switched " + m.Id + (on ? " on" : " off") + " (applies at the next start)");
+        }
+
+        // "Switch to ...": the conflicting mods go off and this one on, in one save.
+        private void SwitchTo(ModInfo m, List<ModInfo> others)
+        {
+            foreach (ModInfo o in others)
+            {
+                _state.Want[o.Id] = false;
+                MelonLogger.Msg("switched " + o.Id + " off (conflict with " + m.Id + ", the player chose " + m.Id + ")");
+            }
+            _state.Want[m.Id] = true;
+            _state.Save();
+            MelonLogger.Msg("switched " + m.Id + " on (applies at the next start)");
+        }
+
+        private static string Names(List<ModInfo> mods)
+        {
+            if (mods.Count == 1) return mods[0].Name;
+            string s = "";
+            for (int i = 0; i < mods.Count; i++) s += (i == 0 ? "" : i == mods.Count - 1 ? " and " : ", ") + mods[i].Name;
+            return s;
+        }
+
+        private void Message(string text)
+        {
+            OpenPopup(text, new[] { "OK" }, new Action[] { null }, 0);
+        }
+
+        private void OpenPopup(string text, string[] items, Action[] actions, int cursor)
+        {
+            _popText = text;
+            _popItems = items;
+            _popActions = actions;
+            _popCursor = cursor;
+            _notice = null;
+            MelonLogger.Msg("pop-up: " + text.Replace("\n", " ") + " [" + string.Join(" | ", items) + "]");
+        }
+
+        // Back = the last button (Keep / OK), which never changes anything.
+        private void TickPopup(int dy, bool confirm, bool cancel, int click)
+        {
+            int n = _popItems.Length;
+            if (click >= PopupClickBase && click < PopupClickBase + n)
+            {
+                _popCursor = click - PopupClickBase;
+                confirm = true;
+            }
+            if (cancel)
+            {
+                _popCursor = n - 1;
+                confirm = true;
+            }
+            if (dy != 0) _popCursor = (_popCursor + dy + n) % n;
+            if (!confirm) return;
+            Action act = _popActions[_popCursor];
+            MelonLogger.Msg("pop-up: chose \"" + _popItems[_popCursor] + "\"");
+            _popItems = null;
+            if (act != null) act();
+        }
+
+        private void DrawPopup(object k)
+        {
+            if (_popTextStyle == null)
+            {
+                _popTextStyle = new GUIStyle(ToolkitUi.Style(k, "TextLeft"));
+                _popTextStyle.fontSize = 19;
+                _popTextStyle.alignment = TextAnchor.UpperCenter;
+                _popTextStyle.wordWrap = true;
+                _popItem = new GUIStyle(ToolkitUi.Style(k, "TextLeft"));
+                _popItem.fontSize = 22;
+                _popItem.alignment = TextAnchor.MiddleCenter;
+                _popItemDark = new GUIStyle(ToolkitUi.Style(k, "TextLeftDark"));
+                _popItemDark.fontSize = 22;
+                _popItemDark.alignment = TextAnchor.MiddleCenter;
+            }
+            // Long messages wrap and push the buttons down, never under them.
+            float textH = _popTextStyle.CalcHeight(new GUIContent(_popText), PopW - 60f) + 16f;
+            float h = 40f + textH + _popItems.Length * PopItemStep + 16f;
+            float x = (1280f - PopW) / 2f;
+            float y = (CanvasH - h) / 2f;
+            Texture2D dim = ToolkitUi.TextureOrNull(k, "Dim");
+            if (dim != null) ToolkitUi.DrawTexture(k, new Rect(-200f, -200f, 1680f, 1120f), dim);
+            ToolkitUi.DrawTexture(k, new Rect(x, y, PopW, h), ToolkitUi.Texture(k, "Panel"));
+            GUI.Label(new Rect(x + 30f, y + 28f, PopW - 60f, textH), _popText, _popTextStyle);
+            Texture2D cell = ToolkitUi.Texture(k, "Cell"), cellFocus = ToolkitUi.Texture(k, "CellFocus");
+            float iy = y + 28f + textH;
+            for (int i = 0; i < _popItems.Length; i++)
+            {
+                Rect r = new Rect(x + 40f, iy + i * PopItemStep, PopW - 80f, PopItemH);
+                ToolkitUi.AddClick(_clicks, r, PopupClickBase + i);
+                bool focus = i == _popCursor;
+                ToolkitUi.DrawTexture(k, r, focus ? cellFocus : cell);
+                GUI.Label(r, _popItems[i], focus ? _popItemDark : _popItem);
+            }
         }
 
         public bool Tick()
@@ -222,6 +336,11 @@ namespace ModHaacks
                 int dx, dy;
                 bool confirm, cancel;
                 ToolkitUi.ReadNav(_nav, out dx, out dy, out confirm, out cancel);
+                if (_popItems != null)
+                {
+                    TickPopup(dy, confirm, cancel, click);
+                    return true;
+                }
                 if (click >= 0 && click < n)
                 {
                     _cursor = click;
@@ -339,6 +458,7 @@ namespace ModHaacks
                     _hint.clipping = TextClipping.Clip;
                 }
                 GUI.Label(new Rect(RowX, py + RowTop + shown * RowStep + 4f, RowW, 26f), ToolkitUi.Loc(_notice ?? (_mods.Count == 0 ? HintNone : Pending() ? HintPending : HintIdle)), _hint);
+                if (_popItems != null) DrawPopup(k);
             }
             catch (Exception e)
             {

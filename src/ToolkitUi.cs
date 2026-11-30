@@ -61,6 +61,9 @@ namespace ModHaacks
                     if (f == null) throw new Exception("OverlaySkin." + name + " missing");
                     skinFields[name] = f;
                 }
+                // Optional: the dimming layer behind pop-ups. A pop-up still works without it.
+                FieldInfo dim = skinType.GetField("Dim", All);
+                if (dim != null) skinFields["Dim"] = dim;
                 Ready = true;
             }
             catch (Exception e)
@@ -105,6 +108,12 @@ namespace ModHaacks
         public static int TakeClick(object clicks) { return (int)clicksTake.Invoke(clicks, null); }
         public static void DrawTexture(object skin, Rect r, Texture2D t) { skinDraw.Invoke(skin, new object[] { r, t }); }
         public static Texture2D Texture(object skin, string name) { return (Texture2D)skinFields[name].GetValue(skin); }
+        public static Texture2D TextureOrNull(object skin, string name)
+        {
+            FieldInfo f;
+            return skinFields.TryGetValue(name, out f) ? f.GetValue(skin) as Texture2D : null;
+        }
+
         public static GUIStyle Style(object skin, string name) { return (GUIStyle)skinFields[name].GetValue(skin); }
 
         // A Settings-style row: name on the left, value on the right, both shrunk to fit like the game's own rows.
