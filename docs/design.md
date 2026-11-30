@@ -31,7 +31,17 @@ Mods 3 and 5 replace the same file: a real conflict.
 ## Proposed, to settle
 
 - **Mods without the game's folder layout** (Nexus #3, #5 ship only the file): the screen lists them as "Needs setup". Mod Haacks searches the game folder for files with the same names and proposes the place (for `c001_high1.unity3d` there is exactly one: `DQ8MR_Data/assets/Data/chara`). If a name is not unique or not found, a game-style folder picker lets the player choose. The player confirms; Mod Haacks writes the layout into the mod's folder once.
-- **Nexus browsing:** the Nexus Mods API can list a game's mods with names, authors, summaries and pictures. A public app must be registered with Nexus (send a test build to support@nexusmods.com); until then only personal API keys work. Direct downloads through the API are for Premium members; free members download from the website's "Mod Manager Download" button. Plan: build the offline manager first, then ask Nexus and the Masterpiece Reborn team.
+- **Nexus (John, 2026-11-29): a link, no in-game downloads.** API downloads are Premium-only, so the mod's details will offer its Nexus page instead (`nexus = ` in mod.txt; opened with `Application.OpenURL`, to be checked under Wine). Listing Nexus mods in the game would need Nexus to register the app (test build to support@nexusmods.com); parked.
+
+## Engine (prepared on branch `next`, 2026-11-29)
+
+Plain file code in `src/Engine/` (no Unity, no MelonLoader), built into both DLLs and tested offline (`tests/run.sh`, 44 checks on a fake game folder with stand-ins for the five Nexus mods):
+
+- `ModLibrary`: reads `ModHaacks/<mod>/`; unwraps a `DQ8MR/` folder; a top-level DLL and folders next to it go to `Mods/`; `mod.txt` (name, author, version, description, nexus); readme/licence/.txt/.md/pictures never installed; anything else loose = Needs setup. `Suggest` finds where a file of the same name lives in the game; `PlaceLoose` moves it into place inside the mod's folder. Targets outside `Mods`, `Plugins`, `UserData`, `UserLibs`, `DQ8MR_Data` or inside `DQ8MR_Data/Managed`, `DQ8MR_Data/Plugins` or Mod Haacks' own DLLs make a mod Blocked.
+- `ModState`: `ModHaacks/state.txt` (want / placed with hash / original with hash), saved after every change with an `end` line; newest complete copy wins (state.txt, then .mhtmp, then .bak). `ConflictFor` gives the name of the switched-on mod that already changes one of the same files.
+- `Applier`: 0 rebuild lost records from `ModHaacks/originals`; 1 a placed file changed by someone else (game update) becomes the new original, the stale original goes to `_replaced/<time>/`; 2 switch off: remove our copy, move the original back (copies of a deleted mod go to `_removed/` instead of being erased); 3 switch on: verified backup of each replaced original, then verified copy; all-or-nothing per mod; a file in use waits for the next run.
+- `SafeFiles`: copy to `.mhtmp`, compare hashes, rename; replace via `.mhold` with roll-back.
+- Loader plugin (`loader/`, goes in `Plugins/`): runs the Applier in `OnPreModsLoaded` (confirmed in `MelonLoader.Core.Start`: fired right before `LoadMelonsFromDirectory(Mods)`) and in `OnApplicationQuit`.
 
 ## Screen layout (toolkit build 2026-11-20)
 

@@ -7,16 +7,16 @@ using UnityEngine;
 namespace ModHaacks
 {
     // Mod Haacks: one "Mods" place in Dragon Quest VIII: Masterpiece Reborn's Misc menu.
-    // Release 0.1.0 adds the Misc row and the Mod Haacks screen in the game's Settings style. It lists what MelonLoader
-    // loaded, read-only. Nothing on disk is touched yet; switching mods on and off comes in later releases.
+    // 0.1.0 added the Misc row and the Mod Haacks screen in the game's Settings style. 0.2.0 lists the mods kept in the
+    // ModHaacks folder with On/Off; the Mod Haacks Loader plugin (loader/) applies the switches at the next start.
     public class ModHaacksMod : MelonMod
     {
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
 
         // Late initialize runs once Unity and the game's own code are ready (the Save Manager starts here too).
         public override void OnLateInitializeMelon()
         {
-            MelonLogger.Msg("Mod Haacks " + Version + " (read-only in this version: no files are moved or changed)");
+            MelonLogger.Msg("Mod Haacks " + Version + " (the screen only records switches; the Mod Haacks Loader plugin applies them)");
             MelonLogger.Msg("platform " + Application.platform + ", OS " + SystemInfo.operatingSystem);
             MelonLogger.Msg("MelonLoader " + BuildInfo.Version + ", game folder " + MelonUtils.GameDirectory);
             try

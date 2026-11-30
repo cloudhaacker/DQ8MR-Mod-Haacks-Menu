@@ -21,5 +21,13 @@ mcs -target:library -nostdlib -noconfig -nowarn:1701,1702 -out:"$out/ModHaacks-v
   -r:"$managed/UnityEngine.dll" -r:"$managed/UnityEngine.CoreModule.dll" -r:"$managed/UnityEngine.IMGUIModule.dll" -r:"$managed/UnityEngine.TextRenderingModule.dll" \
   -r:"$out/ref/Assembly-CSharp.dll" \
   -r:"$melon/MelonLoader.dll" -r:"$melon/0Harmony.dll" \
-  "$here"/src/*.cs
-echo "built $out/ModHaacks-ver$version.dll"
+  "$here"/src/*.cs "$here"/src/Engine/*.cs
+echo "built $out/ModHaacks-ver$version.dll (goes in Mods)"
+
+# The early-start plugin: the same engine, MelonLoader only (no Unity, no game code).
+loader=$(grep -o 'Version = "[^"]*"' "$here/loader/ModHaacksLoader.cs" | cut -d'"' -f2)
+mcs -target:library -nostdlib -noconfig -nowarn:1701,1702 -out:"$out/ModHaacksLoader-ver$loader.dll" \
+  -r:"$managed/mscorlib.dll" -r:"$managed/System.dll" -r:"$managed/System.Core.dll" \
+  -r:"$melon/MelonLoader.dll" \
+  "$here"/loader/*.cs "$here"/src/Engine/*.cs
+echo "built $out/ModHaacksLoader-ver$loader.dll (goes in Plugins)"

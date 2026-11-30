@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MelonLoader;
+using ModHaacks.Engine;
 using UnityEngine;
 
 namespace ModHaacks
@@ -12,9 +13,12 @@ namespace ModHaacks
     // shown with the Settings scroll arrows, a hint line under the rows in the Heading style. Focused rows use the
     // CellFocus frame and the "Dark" text styles, exactly as the Settings rows do.
     //
-    // 0.1.0 is read-only: one row for Masterpiece Reborn, one for MelonLoader, one per mod and plugin MelonLoader loaded
-    // (name on the left, version on the right), then Done. Up/down moves (wrapping like Settings), Confirm on Done or
-    // Cancel anywhere closes it, a click on a row selects it.
+    // Rows (0.2.0): one per mod folder in ModHaacks (name, and "<  ON  >" / "<  OFF  >"; or "Needs setup" / "Can't use"),
+    // then information rows for Masterpiece Reborn, MelonLoader and every loaded plugin or mod Mod Haacks doesn't manage,
+    // then Done. Left/right or Confirm switches a mod; the choice is saved to ModHaacks/state.txt at once and the Mod
+    // Haacks Loader plugin applies it at the next start (and when the game closes). Switching on a mod that changes a
+    // file another switched-on mod changes is refused, and the hint line names that mod. Up/down moves (wrapping like
+    // Settings), Done or Cancel closes, a click on a row selects it (and switches a mod).
     //
     // It plugs into the toolkit as an ISubScreen: the Misc menu calls Enter once, then Tick every frame until Tick
     // returns false (closed), and Draw from OnGUI. Every call is wrapped so a problem closes the screen and logs once
@@ -25,7 +29,9 @@ namespace ModHaacks
         private const float PanelX = 280f, PanelW = 720f;
         private const float RowX = PanelX + 40f, RowW = 640f, RowH = 56f, RowStep = 66f, RowTop = 60f;
         private const int MaxVisible = 8;
-        private const string Hint = "Switching mods on and off comes in the next version.";
+        private const string HintIdle = "Left and right switch a mod on or off.";
+        private const string HintPending = "Changes apply next time you start the game.";
+        private const string HintNone = "Put mods in the ModHaacks folder next to the game to manage them here.";
 
         // John wanted the second "a" of Haacks raised and smaller. The game's font has no superscript letter, so the title
         // is drawn in three pieces; set this to false for a plain title.
@@ -36,6 +42,7 @@ namespace ModHaacks
             public string Name;
             public string Value;
             public bool Done;
+            public ModInfo Mod; // a managed mod; null for information rows
         }
 
         private readonly List<Row> _rows = new List<Row>();
@@ -46,6 +53,10 @@ namespace ModHaacks
         private bool _failed;
         private GUIStyle _titleBig, _titleSmall;
         private bool _loggedTitle;
+        private List<ModInfo> _mods = new List<ModInfo>();
+        private ModState _state;
+        private string _notice; // a refusal message shown in the hint line until the cursor moves
+        private bool _loaderPresent;
 
         public void Enter()
         {
@@ -61,11 +72,13 @@ namespace ModHaacks
                 BuildRows();
                 _cursor = 0;
                 _scroll = 0;
+                _notice = null;
                 MelonLogger.Msg("Mods screen opened: " + (_rows.Count - 1) + " entries");
                 foreach (Row r in _rows)
                 {
-                    if (!r.Done) MelonLogger.Msg("  " + r.Name + " | " + r.Value);
+                    if (!r.Done) MelonLogger.Msg("  " + r.Name + " | " + ValueOf(r) + (r.Mod != null ? " | " + r.Mod.Status + ", " + r.Mod.Files.Count + " files, folder " + r.Mod.Folder : ""));
                 }
+                if (!_loaderPresent && _mods.Count > 0) MelonLogger.Warning("Mod Haacks Loader is not in the Plugins folder: switches are saved but nothing will apply them");
             }
             catch (Exception e)
             {
@@ -76,10 +89,22 @@ namespace ModHaacks
         private void BuildRows()
         {
             _rows.Clear();
+            string game = MelonUtils.GameDirectory;
+            _mods = ModLibrary.Scan(game);
+            _state = ModState.Load(game);
+            foreach (ModInfo m in _mods) _rows.Add(new Row { Name = m.Name, Mod = m });
             _rows.Add(new Row { Name = "Masterpiece Reborn", Value = ToolkitUi.Loc("Required") });
             _rows.Add(new Row { Name = "MelonLoader", Value = "v" + BuildInfo.Version });
-            foreach (MelonPlugin p in MelonPlugin.RegisteredMelons) AddMelon(p);
-            foreach (MelonMod m in MelonMod.RegisteredMelons) AddMelon(m);
+            _loaderPresent = false;
+            foreach (MelonPlugin p in MelonPlugin.RegisteredMelons)
+            {
+                if (p.Info != null && p.Info.Name == "Mod Haacks Loader") _loaderPresent = true;
+                if (!Managed(p)) AddMelon(p);
+            }
+            foreach (MelonMod m in MelonMod.RegisteredMelons)
+            {
+                if (!Managed(m)) AddMelon(m);
+            }
             _rows.Add(new Row { Name = ToolkitUi.Loc("Done"), Done = true });
         }
 
@@ -88,6 +113,71 @@ namespace ModHaacks
             string name = melon.Info != null ? melon.Info.Name : melon.GetType().Name;
             string version = melon.Info != null ? melon.Info.Version : "";
             _rows.Add(new Row { Name = name, Value = string.IsNullOrEmpty(version) ? "" : "v" + version });
+        }
+
+        // A loaded mod whose DLL came from a managed mod already has its own row.
+        private bool Managed(MelonBase melon)
+        {
+            string file = null;
+            try { file = System.IO.Path.GetFileName(melon.MelonAssembly.Location); } catch (Exception) { }
+            if (string.IsNullOrEmpty(file)) return false;
+            foreach (ModInfo m in _mods)
+            {
+                foreach (ModFile f in m.Files)
+                {
+                    if (GamePaths.Compare.Equals(System.IO.Path.GetFileName(f.Target), file)) return true;
+                }
+            }
+            return false;
+        }
+
+        private string ValueOf(Row r)
+        {
+            if (r.Mod == null) return r.Value;
+            switch (r.Mod.Status)
+            {
+                case ModStatus.NeedsSetup: return ToolkitUi.Loc("Needs setup");
+                case ModStatus.Blocked: return ToolkitUi.Loc("Can't use");
+                case ModStatus.Empty: return ToolkitUi.Loc("Empty folder");
+            }
+            return "<  " + ToolkitUi.Loc(_state.Wants(r.Mod.Id) ? "ON" : "OFF") + "  >";
+        }
+
+        // True if something the player switched differs from what is in the game folder right now.
+        private bool Pending()
+        {
+            foreach (ModInfo m in _mods)
+            {
+                if (m.Status == ModStatus.Ready && _state.Wants(m.Id) != _state.IsApplied(m)) return true;
+            }
+            return false;
+        }
+
+        // Left/right or Confirm on a mod row.
+        private void Toggle(ModInfo m)
+        {
+            if (m.Status != ModStatus.Ready)
+            {
+                _notice = m.Status == ModStatus.NeedsSetup ? "Some of this mod's files aren't in game folders yet. Setup comes in a later version."
+                    : m.Status == ModStatus.Blocked ? "This mod changes files Mod Haacks must not touch." : "This mod's folder has no files.";
+                MelonLogger.Msg("not switching " + m.Id + ": " + m.Status + (m.Problem != null ? " (" + m.Problem + ")" : ""));
+                return;
+            }
+            bool on = !_state.Wants(m.Id);
+            if (on)
+            {
+                string other = _state.ConflictFor(m, _mods);
+                if (other != null)
+                {
+                    _notice = "Uses the same file as " + other + ". Switch that one off first.";
+                    MelonLogger.Msg("not switching on " + m.Id + ": conflicts with " + other);
+                    return;
+                }
+            }
+            _state.Want[m.Id] = on;
+            _state.Save();
+            _notice = null;
+            MelonLogger.Msg("switched " + m.Id + (on ? " on" : " off") + " (applies at the next start)");
         }
 
         public bool Tick()
@@ -113,6 +203,12 @@ namespace ModHaacks
                 if (dy != 0)
                 {
                     _cursor = (_cursor + dy + n) % n;
+                    _notice = null;
+                    return true;
+                }
+                if (dx != 0 && _rows[_cursor].Mod != null)
+                {
+                    Toggle(_rows[_cursor].Mod);
                     return true;
                 }
                 if (confirm) return Activate();
@@ -125,9 +221,14 @@ namespace ModHaacks
             }
         }
 
-        // Confirm or a click on a row. Only Done does anything in 0.1.0.
+        // Confirm or a click on a row: Done closes, a mod row switches the mod.
         private bool Activate()
         {
+            if (_rows[_cursor].Mod != null)
+            {
+                Toggle(_rows[_cursor].Mod);
+                return true;
+            }
             if (!_rows[_cursor].Done) return true;
             MelonLogger.Msg("Mods screen closed (Done)");
             return false;
@@ -159,9 +260,9 @@ namespace ModHaacks
                     ToolkitUi.DrawTexture(k, r, focus ? cellFocus : cell);
                     Row row = _rows[i];
                     if (row.Done) GUI.Label(r, row.Name, focus ? labelFocus : label);
-                    else ToolkitUi.DrawValues(r, row.Name, row.Value, focus ? leftDark : left, focus ? rightDark : right);
+                    else ToolkitUi.DrawValues(r, row.Name, ValueOf(row), focus ? leftDark : left, focus ? rightDark : right);
                 }
-                GUI.Label(new Rect(PanelX, py + RowTop + shown * RowStep + 4f, PanelW, 26f), ToolkitUi.Loc(Hint), ToolkitUi.Style(k, "Heading"));
+                GUI.Label(new Rect(PanelX, py + RowTop + shown * RowStep + 4f, PanelW, 26f), ToolkitUi.Loc(_notice ?? (_mods.Count == 0 ? HintNone : Pending() ? HintPending : HintIdle)), ToolkitUi.Style(k, "Heading"));
             }
             catch (Exception e)
             {
