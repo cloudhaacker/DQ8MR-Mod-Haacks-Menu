@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (2026-11-30)
+- Other mods can put their own page on the Mods screen (`ModHaacks.ModsMenu.Register`), found by name so they never depend on Mod Haacks. Pages are rows at the top with `>`; Confirm opens them and their Back returns to the Mods screen. How-to for mod authors: `docs/joining-the-mods-screen.md`.
+- Title is plain "MOD HAACKS" (John's choice after seeing the raised A in game).
+- Mod Haacks Loader is unchanged (still 0.2.0).
+
 ## 0.2.0 (2026-11-29)
 - Switching mods on and off. Each folder in `ModHaacks` (next to `DQ8MR.exe`) is a mod, laid out like the game folder. The Mods screen lists them with `<  ON  >` / `<  OFF  >` (left/right or Confirm).
 - New second DLL, **Mod Haacks Loader**, for the `Plugins` folder. It applies the switches when the game starts (before MelonLoader loads mods) and when the game closes. Every game file a mod replaces gets a verified backup in `ModHaacks/originals` first; switching off puts it back.

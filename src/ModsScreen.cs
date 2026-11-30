@@ -44,6 +44,7 @@ namespace ModHaacks
             public string Value;
             public bool Done;
             public ModInfo Mod; // a managed mod; null for information rows
+            public ModsMenu.Page Page; // another mod's own page (ModsMenu.Register); opens with Confirm
         }
 
         private readonly List<Row> _rows = new List<Row>();
@@ -58,12 +59,14 @@ namespace ModHaacks
         private ModState _state;
         private string _notice; // a refusal message shown in the hint line until the cursor moves
         private bool _loaderPresent;
+        private ModsMenu.Page _child; // another mod's page while it is open
 
         public void Enter()
         {
             try
             {
                 _failed = false;
+                _child = null;
                 if (_nav == null)
                 {
                     _nav = ToolkitUi.NewNav();
@@ -93,6 +96,8 @@ namespace ModHaacks
             string game = MelonUtils.GameDirectory;
             _mods = ModLibrary.Scan(game);
             _state = ModState.Load(game);
+            // Pages other mods put here (ModsMenu.Register), first, like the Settings root's sub-page rows.
+            foreach (ModsMenu.Page p in ModsMenu.Snapshot()) _rows.Add(new Row { Name = p.Label, Value = ">", Page = p });
             foreach (ModInfo m in _mods) _rows.Add(new Row { Name = m.Name, Mod = m });
             _rows.Add(new Row { Name = "Masterpiece Reborn", Value = ToolkitUi.Loc("Required") });
             _rows.Add(new Row { Name = "MelonLoader", Value = "v" + BuildInfo.Version });
@@ -100,11 +105,11 @@ namespace ModHaacks
             foreach (MelonPlugin p in MelonPlugin.RegisteredMelons)
             {
                 if (p.Info != null && p.Info.Name == "Mod Haacks Loader") _loaderPresent = true;
-                if (!Managed(p)) AddMelon(p);
+                if (!Managed(p) && !HasPage(p)) AddMelon(p);
             }
             foreach (MelonMod m in MelonMod.RegisteredMelons)
             {
-                if (!Managed(m)) AddMelon(m);
+                if (!Managed(m) && !HasPage(m)) AddMelon(m);
             }
             _rows.Add(new Row { Name = ToolkitUi.Loc("Done"), Done = true });
         }
@@ -114,6 +119,11 @@ namespace ModHaacks
             string name = melon.Info != null ? melon.Info.Name : melon.GetType().Name;
             string version = melon.Info != null ? melon.Info.Version : "";
             _rows.Add(new Row { Name = name, Value = string.IsNullOrEmpty(version) ? "" : "v" + version });
+        }
+
+        private static bool HasPage(MelonBase melon)
+        {
+            return melon.Info != null && ModsMenu.HasPage(melon.Info.Name);
         }
 
         // A loaded mod whose DLL came from a managed mod already has its own row.
@@ -184,6 +194,27 @@ namespace ModHaacks
         public bool Tick()
         {
             if (_failed) return false;
+            if (_child != null)
+            {
+                // Another mod's page is open: it gets the frames until its Tick says it is done.
+                bool keep = false;
+                try
+                {
+                    keep = (bool)_child.Tick.Invoke(_child.Screen, null);
+                }
+                catch (Exception e)
+                {
+                    Exception inner = e.InnerException ?? e;
+                    MelonLogger.Warning("page \"" + _child.Label + "\" of " + _child.Owner + " failed in Tick, closing it: " + inner.GetType().Name + ": " + inner.Message);
+                }
+                if (!keep)
+                {
+                    MelonLogger.Msg("page \"" + _child.Label + "\" closed, back to the Mods screen");
+                    _child = null;
+                    try { ToolkitUi.ResetNav(_nav); } catch (Exception) { }
+                }
+                return true;
+            }
             try
             {
                 int n = _rows.Count;
@@ -225,6 +256,11 @@ namespace ModHaacks
         // Confirm or a click on a row: Done closes, a mod row switches the mod.
         private bool Activate()
         {
+            if (_rows[_cursor].Page != null)
+            {
+                OpenPage(_rows[_cursor].Page);
+                return true;
+            }
             if (_rows[_cursor].Mod != null)
             {
                 Toggle(_rows[_cursor].Mod);
@@ -235,9 +271,39 @@ namespace ModHaacks
             return false;
         }
 
+        private void OpenPage(ModsMenu.Page p)
+        {
+            try
+            {
+                p.Enter.Invoke(p.Screen, null);
+                _child = p;
+                MelonLogger.Msg("opened page \"" + p.Label + "\" of " + p.Owner);
+            }
+            catch (Exception e)
+            {
+                Exception inner = e.InnerException ?? e;
+                _notice = "That page could not open. Details are in the log.";
+                MelonLogger.Warning("page \"" + p.Label + "\" of " + p.Owner + " failed to open: " + inner.GetType().Name + ": " + inner.Message);
+            }
+        }
+
         public void Draw(DQ8MR.Mods.Toolkit.OverlaySkin k)
         {
             if (_failed) return;
+            if (_child != null)
+            {
+                try
+                {
+                    _child.Draw.Invoke(_child.Screen, new object[] { k });
+                }
+                catch (Exception e)
+                {
+                    Exception inner = e.InnerException ?? e;
+                    MelonLogger.Warning("page \"" + _child.Label + "\" of " + _child.Owner + " failed in Draw, closing it: " + inner.GetType().Name + ": " + inner.Message);
+                    _child = null;
+                }
+                return;
+            }
             try
             {
                 int n = _rows.Count;
