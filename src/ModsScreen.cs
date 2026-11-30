@@ -33,9 +33,10 @@ namespace ModHaacks
         private const string HintPending = "Changes apply next time you start the game.";
         private const string HintNone = "Put mods in the ModHaacks folder next to the game to manage them here.";
 
-        // John wanted the second "a" of Haacks raised and smaller. The game's font has no superscript letter, so the title
-        // is drawn in three pieces; set this to false for a plain title.
-        private static readonly bool RaisedA = true;
+        // 0.1.0 drew the second A smaller and raised. After seeing it in game (2026-11-29) John chose the plain title
+        // "MOD HAACKS": the double A is the play on his name, and a small letter looked like a glitch at menu size.
+        // The three-piece drawing is kept behind this switch in case it is wanted again.
+        private static readonly bool RaisedA = false;
 
         private class Row
         {
