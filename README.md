@@ -63,6 +63,15 @@ Switch mods in the game (Misc → Mods, or from the title screen: Settings → M
 
 Mod Haacks never touches `DQ8MR_Data/Managed` (the port's code) or your saves.
 
+## Removing Mod Haacks
+
+Mod Haacks puts the original game files back when a mod is switched off, but only while it is installed. So before deleting it:
+
+1. In the game: Misc → Mods (or Settings → Mods) → **Switch all mods off** → Switch all off.
+2. Quit the game, then start it once more and quit again (mod DLLs that were in use are taken out on that start).
+3. MelonLoader's log (`MelonLoader/Latest.log`) now says *"Mod Haacks can be removed safely"*, and `ModHaacks/originals` is empty.
+4. Delete `Mods/ModHaacks-ver….dll`, `Plugins/ModHaacksLoader-ver….dll` and, if you like, the `ModHaacks` folder (your mod downloads are in it).
+
 ## How it was done
 
 - The Masterpiece Reborn port has a large menu toolkit built into its `Assembly-CSharp.dll` (`DQ8MR.Mods.Toolkit`). Mod Haacks reuses its pieces (panel, rows, fonts, controller input, the Settings screen's own row drawing and scroll arrows) so it matches the game exactly. Layout numbers are in `docs/design.md`.

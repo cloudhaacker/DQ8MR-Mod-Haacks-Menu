@@ -87,6 +87,11 @@ namespace ModHaacks.Engine
             }
             CleanTemps(game);
             EngineLog.Info("apply (" + when + ") done: " + r);
+            // Tells a player who switched everything off when it is safe to delete Mod Haacks.
+            bool anyOn = false;
+            foreach (KeyValuePair<string, bool> w in s.Want) anyOn |= w.Value;
+            if (!anyOn && s.Placed.Count == 0 && s.Originals.Count == 0 && s.Want.Count > 0)
+                EngineLog.Info("no mods are switched on and the game folder holds no mod files: Mod Haacks can be removed safely");
             return r;
         }
 

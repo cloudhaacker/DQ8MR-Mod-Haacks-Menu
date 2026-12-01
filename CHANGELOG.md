@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 + Loader 0.3.1 (prepared 2026-12-01, on branch next)
+- **Switch all mods off**: a row under the mods (shown when any is on) that asks first ("Switch all off" / "Cancel"; Back = Cancel), then switches every mod off; originals come back when the game closes.
+- The Loader logs "Mod Haacks can be removed safely" once nothing is switched on and the game folder holds no mod files.
+- README: "Removing Mod Haacks" steps.
+
 ## 0.6.0 + Loader 0.3.0 (prepared 2026-12-01, on branch next)
 - A loose DLL that is a MelonLoader **plugin** now goes to `Plugins` (with folders next to it); a mod DLL still goes to `Mods`. Mod Haacks reads the DLL's base class with Mono.Cecil (shipped in MelonLoader's folder) from a copy in memory, without running it; if it can't tell, the DLL goes to `Mods` as before. Answers are remembered until the DLL changes.
 - One **Mod Haacks** row instead of two (the menu DLL and its Loader). If the Loader is missing, the row says "Loader missing".

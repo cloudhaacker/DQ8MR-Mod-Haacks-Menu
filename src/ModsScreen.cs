@@ -128,6 +128,13 @@ namespace ModHaacks
             pages.Sort((a, b) => string.Compare(a.Label, b.Label, StringComparison.OrdinalIgnoreCase));
             foreach (ModsMenu.Page p in pages) _rows.Add(new Row { Name = p.Label, Value = ">", Page = p });
             foreach (ModInfo m in _mods) _rows.Add(new Row { Name = m.Name, Mod = m });
+            // For troubleshooting and before removing Mod Haacks: everything off in one go (asks first).
+            int on = 0;
+            foreach (ModInfo m in _mods)
+            {
+                if (_state.Wants(m.Id)) on++;
+            }
+            if (on > 0) _rows.Add(new Row { Name = ToolkitUi.Loc("Switch all mods off"), Done = true, Act = AskAllOff });
             _rows.Add(new Row { Name = "Masterpiece Reborn", Value = ToolkitUi.Loc("Required") });
             _rows.Add(new Row { Name = "MelonLoader", Value = "v" + BuildInfo.Version });
             _loaderPresent = false;
@@ -255,6 +262,30 @@ namespace ModHaacks
             string s = "";
             for (int i = 0; i < mods.Count; i++) s += (i == 0 ? "" : i == mods.Count - 1 ? " and " : ", ") + mods[i].Name;
             return s;
+        }
+
+        // ---- switch all off ----
+
+        private void AskAllOff()
+        {
+            List<ModInfo> on = new List<ModInfo>();
+            foreach (ModInfo m in _mods)
+            {
+                if (_state.Wants(m.Id)) on.Add(m);
+            }
+            if (on.Count == 0) return;
+            OpenPopup("Switch all " + on.Count + " mods off?\n\nTheir original game files come back when you quit the game. Do this before removing Mod Haacks.",
+                new[] { "Switch all off", "Cancel" },
+                new Action[] { delegate { AllOff(on); }, null }, 1);
+        }
+
+        private void AllOff(List<ModInfo> on)
+        {
+            foreach (ModInfo m in on) _state.Want[m.Id] = false;
+            _state.Save();
+            MelonLogger.Msg("switched all mods off (" + on.Count + "): " + Names(on));
+            BuildRows();
+            _cursor = 0;
         }
 
         // ---- setup of a "Needs setup" mod ----
@@ -603,6 +634,11 @@ namespace ModHaacks
         // Confirm or a click on a row: Done closes, a mod row switches the mod.
         private bool Activate()
         {
+            if (_rows[_cursor].Act != null)
+            {
+                _rows[_cursor].Act();
+                return true;
+            }
             if (_rows[_cursor].Page != null)
             {
                 OpenPage(_rows[_cursor].Page);

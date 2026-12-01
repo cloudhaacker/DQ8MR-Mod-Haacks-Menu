@@ -16,7 +16,7 @@ namespace ModHaacks.Loader
     //     (loaded mod DLLs) simply wait for the next start.
     public class ModHaacksLoader : MelonPlugin
     {
-        public const string Version = "0.3.0";
+        public const string Version = "0.3.1";
 
         public override void OnPreModsLoaded()
         {

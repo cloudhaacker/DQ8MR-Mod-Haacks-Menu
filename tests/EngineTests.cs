@@ -243,6 +243,7 @@ class EngineTests
         Check(Read("DQ8MR_Data/globalgamemanagers") == "original ggm" && Read("DQ8MR_Data/assets/Data/chara/c001_skin1.unity3d") == "original skin"
             && Read("DQ8MR_Data/assets/Data/chara/c001_high1.unity3d") == "UPDATED original hair", "originals back");
         Check(ModState.Load(game).Placed.Count == 0 && ModState.Load(game).Originals.Count == 0, "nothing placed, nothing kept");
+        Check(log.Exists(l => l.Contains("Mod Haacks can be removed safely")), "the log says Mod Haacks can be removed safely");
         Check(ModLibrary.AllFiles(Path.Combine(game, "DQ8MR_Data")).TrueForAll(f => !f.EndsWith(SafeFiles.HoldSuffix)), "no leftover temporary files");
     }
 }
