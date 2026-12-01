@@ -57,7 +57,9 @@ author = Napstio
 nexus = https://www.nexusmods.com/dragonquestviii/mods/3
 ```
 
-Switch mods in the game (Misc → Mods); changes apply the next time you start the game. **If you installed a mod by hand before, put the original game files back first**, or Mod Haacks will treat the mod's file as the original.
+A mod that arrives as loose files (for example just `c001_high1.unity3d`) shows **Needs setup**: choose it and Mod Haacks suggests where each file goes, or lets you pick a folder.
+
+Switch mods in the game (Misc → Mods, or from the title screen: Settings → Mods); changes apply the next time you start the game. **If you installed a mod by hand before, put the original game files back first**, or Mod Haacks will treat the mod's file as the original.
 
 Mod Haacks never touches `DQ8MR_Data/Managed` (the port's code) or your saves.
 

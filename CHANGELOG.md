@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (prepared 2026-12-01, on branch next)
+- Setting up a mod inside the game. Choosing a "Needs setup" mod goes through its loose files one at a time:
+  - if the game has one file with the same name, a pop-up offers that folder ("Put it there"), or "Choose a folder", or "Stop setup";
+  - if it has several, up to three are offered as buttons;
+  - "Choose a folder" browses the game's folders in the Mods panel (folders with ">", "Put it here", "Back" goes up). Folders Mod Haacks never touches (the port's code, Mod Haacks itself) aren't listed.
+  - Files are only moved inside the mod's own folder; the game folder changes only when the mod is switched on. When all files are placed: "<mod> is set up. Switch it on with left or right."
+
 ## 0.4.0 (prepared 2026-12-01, on branch next)
 - A **Mods** row on the Settings page (between Controls and Done). The title menu's Settings opens this same page, so the Mods screen is reachable from the title screen without loading a save (John: most mod changes need a restart anyway). It is also under Misc > Settings in the game; the Misc "Mods" row stays.
 - Why not a fifth title-menu row: the port's title menu has its row count built into its cursor code; Settings builds its rows from a list, so adding one there is safe.

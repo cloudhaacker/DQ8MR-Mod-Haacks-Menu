@@ -45,6 +45,7 @@ namespace ModHaacks
             public bool Done;
             public ModInfo Mod; // a managed mod; null for information rows
             public ModsMenu.Page Page; // another mod's own page (ModsMenu.Register); opens with Confirm
+            public Action Act;         // folder-picker rows: what Confirm does
         }
 
         private readonly List<Row> _rows = new List<Row>();
@@ -72,6 +73,15 @@ namespace ModHaacks
         private int _popCursor;
         private GUIStyle _popTextStyle, _popItem, _popItemDark;
 
+        // Setup of a "Needs setup" mod: its loose files, one at a time, are moved into folders like the game's,
+        // inside the mod's own folder (ModLibrary.PlaceLoose); the game folder itself is only touched when the mod is
+        // switched on. The folder picker reuses the screen's rows: folders with ">", "Put it here", "Back".
+        private ModInfo _setupMod;
+        private List<string> _setupQueue;
+        private bool _picking;
+        private string _pickDir;   // relative to the game folder; "" = the game folder itself
+        private string _pickFile;  // the loose file being placed (relative to the mod's content folder)
+
         public void Enter()
         {
             try
@@ -79,6 +89,8 @@ namespace ModHaacks
                 _failed = false;
                 _child = null;
                 _popItems = null;
+                _picking = false;
+                _setupMod = null;
                 if (_nav == null)
                 {
                     _nav = ToolkitUi.NewNav();
@@ -183,7 +195,7 @@ namespace ModHaacks
             {
                 MelonLogger.Msg("not switching " + m.Id + ": " + m.Status + (m.Problem != null ? " (" + m.Problem + ")" : ""));
                 if (m.Status == ModStatus.NeedsSetup)
-                    Message(m.Name + " has files that aren't in folders like the game's, so Mod Haacks can't tell where they go.\n\nSetting them up in the game comes in a later version. For now, see \"Adding mods\" in the Mod Haacks README.");
+                    StartSetup(m);
                 else if (m.Status == ModStatus.Blocked)
                     Message(m.Name + " would change files that Mod Haacks never touches, to keep your game safe:\n" + m.Problem + "\n\nIt stays off.");
                 else
@@ -230,6 +242,201 @@ namespace ModHaacks
             string s = "";
             for (int i = 0; i < mods.Count; i++) s += (i == 0 ? "" : i == mods.Count - 1 ? " and " : ", ") + mods[i].Name;
             return s;
+        }
+
+        // ---- setup of a "Needs setup" mod ----
+
+        private void StartSetup(ModInfo m)
+        {
+            _setupMod = m;
+            _setupQueue = new List<string>(m.Loose);
+            MelonLogger.Msg("setup of " + m.Id + ": " + _setupQueue.Count + " file(s) to place: " + string.Join(", ", _setupQueue.ToArray()));
+            NextLoose();
+        }
+
+        private static string FileName(string loose)
+        {
+            int slash = loose.LastIndexOf('/');
+            return slash < 0 ? loose : loose.Substring(slash + 1);
+        }
+
+        private static string Pretty(string dir)
+        {
+            return dir.Length == 0 ? "the game folder" : dir;
+        }
+
+        // Asks about the next loose file, or finishes.
+        private void NextLoose()
+        {
+            if (_setupMod == null) return;
+            if (_setupQueue.Count == 0)
+            {
+                string id = _setupMod.Id;
+                string name = _setupMod.Name;
+                _setupMod = null;
+                Rescan(id);
+                ModInfo now = FindMod(id);
+                if (now != null && now.Status == ModStatus.Ready)
+                {
+                    MelonLogger.Msg("setup of " + id + " finished: Ready, " + now.Files.Count + " files");
+                    Message(name + " is set up.\n\nSwitch it on with left or right.");
+                }
+                else
+                {
+                    MelonLogger.Msg("setup of " + id + " finished: " + (now != null ? now.Status.ToString() : "folder gone"));
+                    Message(name + " still isn't ready" + (now != null && now.Problem != null ? ":\n" + now.Problem : "."));
+                }
+                return;
+            }
+            string file = _setupQueue[0];
+            string fname = FileName(file);
+            List<string> where = ModLibrary.Suggest(MelonUtils.GameDirectory, fname);
+            MelonLogger.Msg("setup: " + file + ": the game has this file name in " + where.Count + " place(s)" + (where.Count > 0 ? ": " + string.Join(", ", where.ToArray()) : ""));
+            if (where.Count == 1)
+            {
+                string dir = where[0];
+                OpenPopup("Where does " + fname + " go?\n\nThe game has a file with this name in\n" + Pretty(dir) + "\nso it most likely goes there, replacing it while the mod is on.",
+                    new[] { "Put it there", "Choose a folder", "Stop setup" },
+                    new Action[] { delegate { Place(file, dir); }, delegate { OpenPicker(file, ""); }, StopSetup }, 0);
+            }
+            else if (where.Count > 1)
+            {
+                List<string> items = new List<string>();
+                List<Action> acts = new List<Action>();
+                for (int i = 0; i < where.Count && i < 3; i++)
+                {
+                    string dir = where[i];
+                    items.Add(dir);
+                    acts.Add(delegate { Place(file, dir); });
+                }
+                items.Add("Choose a folder");
+                acts.Add(delegate { OpenPicker(file, ""); });
+                items.Add("Stop setup");
+                acts.Add(StopSetup);
+                OpenPopup("Where does " + fname + " go?\n\nThe game has files with this name in " + where.Count + " places.", items.ToArray(), acts.ToArray(), 0);
+            }
+            else
+            {
+                OpenPopup("Where does " + fname + " go?\n\nThe game has no file with this name, so Mod Haacks can't guess. The mod's readme or Nexus page usually says.",
+                    new[] { "Choose a folder", "Stop setup" },
+                    new Action[] { delegate { OpenPicker(file, ""); }, StopSetup }, 0);
+            }
+        }
+
+        private void Place(string file, string dir)
+        {
+            _picking = false;
+            string err;
+            try
+            {
+                err = ModLibrary.PlaceLoose(_setupMod, file, dir);
+            }
+            catch (Exception e)
+            {
+                err = e.Message;
+            }
+            if (err != null)
+            {
+                MelonLogger.Warning("setup: could not place " + file + " in " + Pretty(dir) + ": " + err);
+                string id = _setupMod.Id;
+                _setupMod = null;
+                Rescan(id);
+                Message("Couldn't put " + FileName(file) + " there:\n" + err + "\n\nNothing in the game folder was changed.");
+                return;
+            }
+            _setupQueue.RemoveAt(0);
+            Rescan(_setupMod.Id);
+            NextLoose();
+        }
+
+        private void StopSetup()
+        {
+            if (_setupMod == null) return;
+            MelonLogger.Msg("setup of " + _setupMod.Id + " stopped; " + _setupQueue.Count + " file(s) left");
+            string id = _setupMod.Id;
+            _setupMod = null;
+            _picking = false;
+            Rescan(id);
+        }
+
+        // ---- folder picker ----
+
+        private void OpenPicker(string file, string dir)
+        {
+            _picking = true;
+            _pickFile = file;
+            _pickDir = dir;
+            _rows.Clear();
+            string game = MelonUtils.GameDirectory;
+            string reason;
+            if (dir.Length > 0 && GamePaths.Allowed(dir + "/" + FileName(file), out reason))
+                _rows.Add(new Row { Name = ToolkitUi.Loc("Put it here"), Done = true, Act = delegate { Place(file, dir); } });
+            List<string> subs = new List<string>();
+            if (dir.Length == 0)
+            {
+                foreach (string top in new[] { "DQ8MR_Data", "Mods", "Plugins", "UserData", "UserLibs" })
+                {
+                    if (System.IO.Directory.Exists(System.IO.Path.Combine(game, top))) subs.Add(top);
+                }
+            }
+            else
+            {
+                string[] dirs = System.IO.Directory.GetDirectories(GamePaths.Full(game, dir));
+                Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
+                foreach (string d in dirs)
+                {
+                    string name = System.IO.Path.GetFileName(d);
+                    if (GamePaths.Allowed(dir + "/" + name + "/x", out reason)) subs.Add(name);
+                }
+            }
+            foreach (string name in subs)
+            {
+                string next = dir.Length == 0 ? name : dir + "/" + name;
+                _rows.Add(new Row { Name = name, Value = ">", Act = delegate { OpenPicker(file, next); } });
+            }
+            _rows.Add(new Row { Name = ToolkitUi.Loc("Back"), Done = true, Act = PickUp });
+            _cursor = 0;
+            _scroll = 0;
+            MelonLogger.Msg("setup: choosing a folder for " + file + ": " + Pretty(dir) + " (" + subs.Count + " folders)");
+        }
+
+        // Back in the picker: up one folder, or from the top back to the question about this file.
+        private void PickUp()
+        {
+            if (_pickDir.Length == 0)
+            {
+                _picking = false;
+                Rescan(_setupMod != null ? _setupMod.Id : null);
+                NextLoose();
+                return;
+            }
+            int slash = _pickDir.LastIndexOf('/');
+            OpenPicker(_pickFile, slash < 0 ? "" : _pickDir.Substring(0, slash));
+        }
+
+        private ModInfo FindMod(string id)
+        {
+            foreach (ModInfo m in _mods)
+            {
+                if (GamePaths.Compare.Equals(m.Id, id)) return m;
+            }
+            return null;
+        }
+
+        // Re-reads the ModHaacks folder and puts the cursor back on this mod's row.
+        private void Rescan(string id)
+        {
+            BuildRows();
+            _cursor = 0;
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (id != null && _rows[i].Mod != null && GamePaths.Compare.Equals(_rows[i].Mod.Id, id)) _cursor = i;
+            }
+            if (_setupMod != null)
+            {
+                ModInfo fresh = FindMod(_setupMod.Id);
+                if (fresh != null) _setupMod = fresh;
+            }
         }
 
         private void Message(string text)
@@ -339,6 +546,14 @@ namespace ModHaacks
                 if (_popItems != null)
                 {
                     TickPopup(dy, confirm, cancel, click);
+                    return true;
+                }
+                if (_picking)
+                {
+                    if (click >= 0 && click < n) { _cursor = click; confirm = true; }
+                    if (cancel) { PickUp(); return true; }
+                    if (dy != 0) { _cursor = (_cursor + dy + n) % n; return true; }
+                    if (confirm && _rows[_cursor].Act != null) _rows[_cursor].Act();
                     return true;
                 }
                 if (click >= 0 && click < n)
@@ -463,7 +678,9 @@ namespace ModHaacks
                     _hint.wordWrap = false;
                     _hint.clipping = TextClipping.Clip;
                 }
-                GUI.Label(new Rect(RowX, py + RowTop + shown * RowStep + 4f, RowW, 26f), ToolkitUi.Loc(_notice ?? (_mods.Count == 0 ? HintNone : Pending() ? HintPending : HintIdle)), _hint);
+                string hint = _picking ? FileName(_pickFile) + " goes in: " + Pretty(_pickDir)
+                    : ToolkitUi.Loc(_notice ?? (_mods.Count == 0 ? HintNone : Pending() ? HintPending : HintIdle));
+                GUI.Label(new Rect(RowX, py + RowTop + shown * RowStep + 4f, RowW, 26f), hint, _hint);
                 if (_popItems != null) DrawPopup(k);
             }
             catch (Exception e)
