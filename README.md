@@ -46,7 +46,7 @@ ModHaacks/
     DQ8MR/...            (a download that keeps everything in a DQ8MR folder works as it is)
   Title Language Pack/
     TitleLanguagePack.dll
-    TitleLanguagePackAssets/...   (a DLL on its own, and folders next to it, go to Mods)
+    TitleLanguagePackAssets/...   (a DLL on its own, and folders next to it, go to Mods; a plugin DLL goes to Plugins)
 ```
 
 Optional `mod.txt` in a mod's folder:

@@ -29,8 +29,8 @@ namespace ModHaacks.Engine
     //   ModHaacks/Super High Tension Hair/DQ8MR_Data/assets/Data/chara/c001_high1.unity3d
     //   ModHaacks/Metal King Armour/DQ8MR/Mods/MetalKingArmor_v0.0.1.dll   (a "DQ8MR" wrapper folder is fine)
     // Friendly extras, so most downloads work as they come:
-    //   - a DLL at the top of the mod folder goes into Mods/, and so do top-level folders next to it (a DLL's assets,
-    //     like Title Language Pack's TitleLanguagePackAssets);
+    //   - a DLL at the top of the mod folder goes into Mods/ (Plugins/ if it is a MelonLoader plugin), and so do
+    //     top-level folders next to it (a DLL's assets, like Title Language Pack's TitleLanguagePackAssets);
     //   - mod.txt (name, author, version, description, nexus = link) describes the mod; readme/license/.txt/.md files
     //     and pictures at the top are never installed.
     // Anything else at the top (a lone c001_high1.unity3d) makes the mod "Needs setup": Mod Haacks suggests where it
@@ -71,16 +71,26 @@ namespace ModHaacks.Engine
             m.Content = Unwrap(dir);
             if (m.Content != dir) ReadInfo(m, Path.Combine(m.Content, InfoFile));
 
+            // A loose DLL goes to Mods, or to Plugins if it is a MelonLoader plugin (DllKind). Folders next to loose DLLs
+            // go with them (to Plugins only when every loose DLL is a plugin).
             bool looseDll = false;
+            bool allPlugins = true;
+            string game = Path.GetDirectoryName(Path.GetDirectoryName(dir));
+            Dictionary<string, string> dllRoot = new Dictionary<string, string>(GamePaths.Compare);
             foreach (string f in Directory.GetFiles(m.Content))
             {
-                if (Path.GetExtension(f).Equals(".dll", StringComparison.OrdinalIgnoreCase)) looseDll = true;
+                if (!Path.GetExtension(f).Equals(".dll", StringComparison.OrdinalIgnoreCase)) continue;
+                looseDll = true;
+                bool plugin = DllKind.Of(game, f) == MelonKind.Plugin;
+                if (!plugin) allPlugins = false;
+                dllRoot[f] = plugin ? "Plugins/" : "Mods/";
             }
+            string folderRoot = looseDll && allPlugins ? "Plugins/" : "Mods/";
             foreach (string f in Directory.GetFiles(m.Content))
             {
                 string name = Path.GetFileName(f);
                 if (Meta(name)) continue;
-                if (looseDll && Path.GetExtension(f).Equals(".dll", StringComparison.OrdinalIgnoreCase)) Add(m, f, "Mods/" + name);
+                if (dllRoot.ContainsKey(f)) Add(m, f, dllRoot[f] + name);
                 else m.Loose.Add(name);
             }
             foreach (string sub in Directory.GetDirectories(m.Content))
@@ -91,7 +101,7 @@ namespace ModHaacks.Engine
                 {
                     string rel = GamePaths.Rel(m.Content, f);
                     if (known != null) Add(m, f, known + rel.Substring(top.Length));
-                    else if (looseDll) Add(m, f, "Mods/" + rel);
+                    else if (looseDll) Add(m, f, folderRoot + rel);
                     else m.Loose.Add(rel);
                 }
             }

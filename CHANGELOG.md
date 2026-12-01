@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 + Loader 0.3.0 (prepared 2026-12-01, on branch next)
+- A loose DLL that is a MelonLoader **plugin** now goes to `Plugins` (with folders next to it); a mod DLL still goes to `Mods`. Mod Haacks reads the DLL's base class with Mono.Cecil (shipped in MelonLoader's folder) from a copy in memory, without running it; if it can't tell, the DLL goes to `Mods` as before. Answers are remembered until the DLL changes.
+- One **Mod Haacks** row instead of two (the menu DLL and its Loader). If the Loader is missing, the row says "Loader missing".
+- The list is sorted A–Z by the name shown (`mod.txt` name, else folder name): pages from other mods first, then the ModHaacks mods, then information rows (Masterpiece Reborn, MelonLoader, Mod Haacks, any other loaded mod A–Z).
+
 ## 0.5.0 (prepared 2026-12-01, on branch next)
 - Setting up a mod inside the game. Choosing a "Needs setup" mod goes through its loose files one at a time:
   - if the game has one file with the same name, a pop-up offers that folder ("Put it there"), or "Choose a folder", or "Stop setup";

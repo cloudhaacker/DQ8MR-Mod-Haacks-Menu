@@ -11,8 +11,11 @@ class EngineTests
     static int failures;
     static readonly List<string> log = new List<string>();
 
+    static string melonDir, testDlls;
+
     static void Main(string[] args)
     {
+        if (args.Length >= 2) { melonDir = args[0]; testDlls = args[1]; }
         game = Path.Combine(Path.GetTempPath(), "mh-test-" + Guid.NewGuid().ToString("N").Substring(0, 8), "DQ8MR");
         EngineLog.Info = s => { log.Add(s); Console.WriteLine("    | " + s); };
         EngineLog.Warn = s => { log.Add("WARNING " + s); Console.WriteLine("    | WARNING " + s); };
@@ -54,6 +57,11 @@ class EngineTests
 
     static void MakeGame()
     {
+        if (melonDir != null)
+        {
+            Directory.CreateDirectory(Path.Combine(game, "MelonLoader"));
+            File.Copy(Path.Combine(melonDir, "Mono.Cecil.dll"), Path.Combine(Path.Combine(game, "MelonLoader"), "Mono.Cecil.dll"));
+        }
         Write("DQ8MR.exe", "exe");
         Write("DQ8MR_Data/globalgamemanagers", "original ggm");
         Write("DQ8MR_Data/Managed/Assembly-CSharp.dll", "port code");
@@ -84,6 +92,15 @@ class EngineTests
         Write("ModHaacks/Disable Unity Launcher/DQ8MR_Data/globalgamemanagers", "no launcher ggm");
         // a mod that tries to touch the port's code: must be blocked
         Write("ModHaacks/Bad Mod/DQ8MR_Data/Managed/Assembly-CSharp.dll", "evil");
+        // a loose plugin DLL (must go to Plugins) and a loose mod DLL built on its own base class (Mods)
+        if (testDlls != null)
+        {
+            Directory.CreateDirectory(Path.Combine(GamePaths.Root(game), "Loose Plugin"));
+            File.Copy(Path.Combine(testDlls, "TestPlugin.dll"), Path.Combine(Path.Combine(GamePaths.Root(game), "Loose Plugin"), "TestPlugin.dll"));
+            Write("ModHaacks/Loose Plugin/PluginData/settings.cfg", "cfg");
+            Directory.CreateDirectory(Path.Combine(GamePaths.Root(game), "Loose Mod"));
+            File.Copy(Path.Combine(testDlls, "TestMod.dll"), Path.Combine(Path.Combine(GamePaths.Root(game), "Loose Mod"), "TestMod.dll"));
+        }
         // something the player parked
         Write("ModHaacks/_parked/Mods/x.dll", "parked");
     }
@@ -98,7 +115,13 @@ class EngineTests
     {
         Console.WriteLine("Scanning");
         List<ModInfo> mods = ModLibrary.Scan(game);
-        Check(mods.Count == 6, "6 mods found, _parked and originals ignored (" + mods.Count + ")");
+        Check(mods.Count == (testDlls != null ? 8 : 6), "all mods found, _parked and originals ignored (" + mods.Count + ")");
+        if (testDlls != null)
+        {
+            ModInfo lp = Mod("Loose Plugin"), lm = Mod("Loose Mod");
+            Check(lp.Status == ModStatus.Ready && lp.Files.Exists(f => f.Target == "Plugins/TestPlugin.dll") && lp.Files.Exists(f => f.Target == "Plugins/PluginData/settings.cfg"), "a loose plugin DLL goes to Plugins, with its folder");
+            Check(lm.Status == ModStatus.Ready && lm.Files.Exists(f => f.Target == "Mods/TestMod.dll"), "a loose mod DLL (on its own base class) goes to Mods");
+        }
         Check(Mod("Super High Tension Hair").Status == ModStatus.Ready && Mod("Super High Tension Hair").Name == "Super High Tension Hair" && Mod("Super High Tension Hair").Nexus.EndsWith("/3"), "hair: Ready, mod.txt read");
         Check(Mod("DQ4 Hero").Status == ModStatus.NeedsSetup && Mod("DQ4 Hero").Loose.Count == 2, "DQ4 hero: Needs setup, 2 loose files, readme ignored");
         ModInfo mka = Mod("Metal King Armour");

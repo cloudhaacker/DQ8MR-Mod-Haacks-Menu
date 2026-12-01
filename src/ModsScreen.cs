@@ -114,35 +114,48 @@ namespace ModHaacks
             }
         }
 
+        // Order (John, 2026-12-01): pages other mods put here, then the ModHaacks mods, both A-Z by the name shown;
+        // then information rows: Masterpiece Reborn, MelonLoader, Mod Haacks (one row for the menu DLL and its Loader
+        // plugin), then any other loaded mod or plugin A-Z; then Done.
         private void BuildRows()
         {
             _rows.Clear();
             string game = MelonUtils.GameDirectory;
             _mods = ModLibrary.Scan(game);
+            _mods.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
             _state = ModState.Load(game);
-            // Pages other mods put here (ModsMenu.Register), first, like the Settings root's sub-page rows.
-            foreach (ModsMenu.Page p in ModsMenu.Snapshot()) _rows.Add(new Row { Name = p.Label, Value = ">", Page = p });
+            List<ModsMenu.Page> pages = ModsMenu.Snapshot();
+            pages.Sort((a, b) => string.Compare(a.Label, b.Label, StringComparison.OrdinalIgnoreCase));
+            foreach (ModsMenu.Page p in pages) _rows.Add(new Row { Name = p.Label, Value = ">", Page = p });
             foreach (ModInfo m in _mods) _rows.Add(new Row { Name = m.Name, Mod = m });
             _rows.Add(new Row { Name = "Masterpiece Reborn", Value = ToolkitUi.Loc("Required") });
             _rows.Add(new Row { Name = "MelonLoader", Value = "v" + BuildInfo.Version });
             _loaderPresent = false;
+            List<Row> others = new List<Row>();
             foreach (MelonPlugin p in MelonPlugin.RegisteredMelons)
             {
-                if (p.Info != null && p.Info.Name == "Mod Haacks Loader") _loaderPresent = true;
-                if (!Managed(p) && !HasPage(p)) AddMelon(p);
+                if (p.Info != null && p.Info.Name == LoaderName) { _loaderPresent = true; continue; }
+                if (!Managed(p) && !HasPage(p)) others.Add(MelonRow(p));
             }
             foreach (MelonMod m in MelonMod.RegisteredMelons)
             {
-                if (!Managed(m) && !HasPage(m)) AddMelon(m);
+                if (m.Info != null && m.Info.Name == "Mod Haacks") continue;
+                if (!Managed(m) && !HasPage(m)) others.Add(MelonRow(m));
             }
+            // Without the Loader nothing a switch asks for ever happens, so the Mod Haacks row says so.
+            _rows.Add(new Row { Name = "Mod Haacks", Value = _loaderPresent ? "v" + ModHaacksMod.Version : ToolkitUi.Loc("Loader missing") });
+            others.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+            _rows.AddRange(others);
             _rows.Add(new Row { Name = ToolkitUi.Loc("Done"), Done = true });
         }
 
-        private void AddMelon(MelonBase melon)
+        private const string LoaderName = "Mod Haacks Loader";
+
+        private static Row MelonRow(MelonBase melon)
         {
             string name = melon.Info != null ? melon.Info.Name : melon.GetType().Name;
             string version = melon.Info != null ? melon.Info.Version : "";
-            _rows.Add(new Row { Name = name, Value = string.IsNullOrEmpty(version) ? "" : "v" + version });
+            return new Row { Name = name, Value = string.IsNullOrEmpty(version) ? "" : "v" + version };
         }
 
         private static bool HasPage(MelonBase melon)
