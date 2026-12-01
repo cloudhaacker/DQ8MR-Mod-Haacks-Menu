@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1 (prepared 2026-11-30, on branch next, awaiting John's look)
+## 0.3.1 (2026-12-01)
 - Conflicts now open a pop-up in the middle of the screen (John: the line at the bottom was easy to miss, and players could blame Mod Haacks rather than the two mods). It names both mods and offers "Switch to <this mod>" (switches the other one off) or "Keep <other mod>". Back = Keep.
 - A mod that needs setup, would touch protected files, or has an empty folder explains why in the same kind of pop-up, with OK.
 - Drawn like the DQ8MR Save Manager's pop-ups: dimmed game behind, the game's panel, big buttons; controller, keyboard and mouse.
