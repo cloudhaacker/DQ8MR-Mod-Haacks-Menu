@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 (prepared 2026-12-01, on branch next)
+- A **Mods** row on the Settings page (between Controls and Done). The title menu's Settings opens this same page, so the Mods screen is reachable from the title screen without loading a save (John: most mod changes need a restart anyway). It is also under Misc > Settings in the game; the Misc "Mods" row stays.
+- Why not a fifth title-menu row: the port's title menu has its row count built into its cursor code; Settings builds its rows from a list, so adding one there is safe.
+
 ## 0.3.1 (2026-12-01)
 - Conflicts now open a pop-up in the middle of the screen (John: the line at the bottom was easy to miss, and players could blame Mod Haacks rather than the two mods). It names both mods and offers "Switch to <this mod>" (switches the other one off) or "Keep <other mod>". Back = Keep.
 - A mod that needs setup, would touch protected files, or has an empty folder explains why in the same kind of pop-up, with OK.

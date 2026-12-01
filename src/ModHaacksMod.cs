@@ -11,7 +11,7 @@ namespace ModHaacks
     // ModHaacks folder with On/Off; the Mod Haacks Loader plugin (loader/) applies the switches at the next start.
     public class ModHaacksMod : MelonMod
     {
-        public const string Version = "0.3.1";
+        public const string Version = "0.4.0";
 
         // Late initialize runs once Unity and the game's own code are ready (the Save Manager starts here too).
         public override void OnLateInitializeMelon()
@@ -27,6 +27,16 @@ namespace ModHaacks
             {
                 Exception inner = e.InnerException ?? e;
                 MelonLogger.Warning("Mods screen unavailable: " + inner.GetType().Name + ": " + inner.Message);
+            }
+            // Separate, so the Misc row still works if a toolkit update changes the Settings screen.
+            try
+            {
+                if (ToolkitUi.Ready) SettingsHook.Install(HarmonyInstance);
+            }
+            catch (Exception e)
+            {
+                Exception inner = e.InnerException ?? e;
+                MelonLogger.Warning("Mods row in Settings unavailable (the Misc row still works): " + inner.GetType().Name + ": " + inner.Message);
             }
         }
     }

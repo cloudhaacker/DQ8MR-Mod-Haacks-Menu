@@ -408,6 +408,12 @@ namespace ModHaacks
 
         public void Draw(DQ8MR.Mods.Toolkit.OverlaySkin k)
         {
+            DrawOn(k);
+        }
+
+        // The skin as a plain object, so the Settings hook can hand it over without naming the toolkit's type.
+        public void DrawOn(object k)
+        {
             if (_failed) return;
             if (_child != null)
             {
