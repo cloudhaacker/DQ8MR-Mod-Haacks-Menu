@@ -711,7 +711,9 @@ namespace ModHaacks
                 for (int i = _scroll; i < _scroll + shown && i < n; i++)
                 {
                     Rect r = new Rect(RowX, py + RowTop + (i - _scroll) * RowStep, RowW, RowH);
-                    ToolkitUi.AddClick(_clicks, r, i);
+                    // While a pop-up is open only its buttons are clickable: the toolkit highlights any registered
+                    // area under the mouse, so rows behind it would light up (John, 2026-12-02, with a mouse).
+                    if (_popItems == null) ToolkitUi.AddClick(_clicks, r, i);
                     bool focus = i == _cursor;
                     ToolkitUi.DrawTexture(k, r, focus ? cellFocus : cell);
                     Row row = _rows[i];

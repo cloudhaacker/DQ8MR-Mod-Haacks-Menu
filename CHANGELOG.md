@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.1 (prepared 2026-12-02, on branch next)
+- With a mouse, the rows behind a pop-up no longer light up: while a pop-up is open only its buttons are clickable (the toolkit highlights any registered click area under the mouse).
+
 ## 0.7.0 + Loader 0.3.1 (prepared 2026-12-01, on branch next)
 - **Switch all mods off**: a row under the mods (shown when any is on) that asks first ("Switch all off" / "Cancel"; Back = Cancel), then switches every mod off; originals come back when the game closes.
 - The Loader logs "Mod Haacks can be removed safely" once nothing is switched on and the game folder holds no mod files.
