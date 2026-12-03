@@ -2,7 +2,29 @@
 
 Read this first when picking the project up in a new session. Design notes, the Nexus mod survey and the toolkit's layout numbers are in `docs/design.md`.
 
-## Current state (2026-11-29)
+## Current state (2026-11-29, top entry 2026-12-03)
+- **John's Windows test of 0.9.0 + Loader 0.4.0 (2026-12-03). Start here.**
+  - **Restart now works.** It placed 10 files in-process, started the new copy with `--modhaacks.waitpid=35656`, and the new copy waited 2628 ms and then found nothing left to do.
+  - Restart side effects (both harmless, not fixed yet):
+    - the old copy's last two lines land at the end of the new copy's `Latest.log` (the timestamped logs in `MelonLoader/Logs` are complete);
+    - the new copy writes no Unity `output_log.txt` because the closing copy still holds it.
+    - Possible fix: delay `Process.Start` until after quit, or accept it.
+  - **The live switch works mechanically.**
+    - Windows did not lock the chara `.unity3d` files while the game was running: they were placed and removed live, and "Switch to" worked both ways.
+    - The toolkit logged `party models: slot 0-3 rebuilt as …` and re-read `chara/c001_skin1.chr`, `.img.texcfg` and `c001_skin1.unity3d` (output_log, DQ8MR_Toolkit lines; these go to LocalLow `output_log.txt`, not the MelonLoader log).
+  - **BUT the DQ4 Hero no longer shows at all**, even after a fresh normal start with the files in place.
+    - The `CheckPlaced` hashes match (`skin1` 6091b3…, `high1` 3351953…).
+    - The game log says `[face anime]load : chara/c001_skin1.unity3d`, with no errors.
+    - John's screenshot shows the stock hero: orange tunic, the port's new big-eyed face.
+    - The DQ4 bundle is genuine: checked with UnityPy, it has a teal outfit and green hair, the same asset names and layout as stock, but 128/256 face textures versus the new stock 512/1024.
+  - What changed: on 2026-12-01 the port replaced `c001_high1`/`c001_skin1` `.unity3d` and their `.img.texcfg` (HD faces). On 2026-12-02 it updated `Assembly-CSharp`, which adds 3DS outfits, "Show the equipped outfit", `c001_skin14/15`, PartyChestSizeDriver with SHA-verified "size bundles" that fall back to "original models retained", and Ds3Faces/Ds3DefaultFaces. DQ4 Hero last worked on 2026-11-29, before both updates.
+  - Ruled out:
+    - no other `c001_skin1` (`ds3replace/chara` holds only `fp001` and `p012a_iro`);
+    - `mainc_base.pak` is unchanged since 1980;
+    - there is no `pc_textures` bundle file and no "PC Texture Bundle" log line;
+    - the "Show the equipped outfit" setting is not visible in the menus.
+  - Conclusion so far: this is not a Mod Haacks problem. The updated port draws the hero from something other than the replaced bundle, or overrides it, so the DQ4 mod needs updating for the port. Suggested next: ask the MR team (mike9k1) how the 2026-12-01/02 build loads or overrides the hero's field model and textures; or search the decompiled toolkit (`UserData/AssemblyCSharp.dump.txt` exists in John's game folder, 2026-12-03) for Ds3Faces, PartyModels.Dress and the size-bundle catalogue.
+  - Optional Mod Haacks feature idea: warn when a mod's file is older than the game file it replaces.
 - Latest: **0.3.0** menu (ModHaacks-ver0.3.0.dll) + Loader 0.2.0 (unchanged). 0.3.0 adds the public hand-off `ModHaacks.ModsMenu.Register(owner, label, screen)` (docs/joining-the-mods-screen.md): page rows at the top with ">", opened via reflection (Enter/Tick/Draw of ISubScreen), Back returns to the list, a throwing page is closed and logged, the owner's plain info row is hidden. Tested offline with a fake ISubScreen (found by name, non-page refused, re-register replaces, Enter/Tick through reflection). Title plain "MOD HAACKS". Needs an in-game test once the Save Manager registers (John's Save Manager chat).
 - 0.1.0 tested on Windows by John (2026-11-29): Mods row appears above Return to Title Screen (after the Save manager row), screen opens, Back and Done close it, title "MOD HAACKS" with the small A drawn (font 20, small A 12, MiddleCenter). Fixed in 0.2.0: the hint line sat on the panel's left border (Heading style is left-aligned, no padding), now centred within the rows' width.
 - Prepared on `next`: **0.9.0** live costume experiment (src/LiveSwitch.cs): on Mods screen close, Applier.Apply(game, "live", LiveSwitch.Live) (only mods whose files are all under DQ8MR_Data/assets/Data/chara/; Applier gained an optional mod filter, tested), then if dq_main.GetActiveScene() != null, PartyModels.StartReload(0..3) (toolkit queue, run by PartyModelsDriver behind FieldLoadGate; reload failures are caught by the toolkit). Unknowns: whether Windows lets character files be replaced while running (if in use: "waiting", next start), whether file.LoadFile2 caches. Research notes: game swaps skins live in battle (btl_playseqfunc.ChangeSkin: DeleteImage/LoadSkinFile/RebuildTexAnime); field outfits via dq_mainchara.DqDressChange; toolkit PartyModels.Reload re-reads chara/<prefix>_base1.chr + mainc_base.pak and re-dresses.
