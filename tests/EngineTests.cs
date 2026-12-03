@@ -244,6 +244,26 @@ class EngineTests
         Check(Read("DQ8MR_Data/globalgamemanagers") == "original ggm", "lost record rebuilt from ModHaacks/originals, original put back when switched off");
         Check(Read("DQ8MR_Data/Managed/Assembly-CSharp.dll") == "port code", "the port's code never touched");
 
+        Console.WriteLine("A mod that edits a game file in place declares it (mod.txt changes =): Display Haacks");
+        Write("ModHaacks/Display Haacks/DisplayHaacks.dll", "dh dll");
+        Write("ModHaacks/Display Haacks/mod.txt", "name = Display Haacks\nchanges = \\dq8mr_data\\GlobalGameManagers ; DQ8MR_Data/../evil, DQ8MR_Data/globalgamemanagers\n");
+        ModInfo dh = Mod("Display Haacks");
+        Check(dh.Status == ModStatus.Ready && dh.Files.Count == 1 && dh.Files[0].Target == "Mods/DisplayHaacks.dll", "only its DLL is placed");
+        Check(dh.Changes.Count == 1 && GamePaths.Compare.Equals(dh.Changes[0], "DQ8MR_Data/globalgamemanagers"), "declared file read (either slash, any case, once; unsafe path skipped)");
+        Want("Disable Unity Launcher", false);
+        Want("Display Haacks", true);
+        List<ModInfo> dhClash = ModState.Load(game).ConflictsFor(Mod("Disable Unity Launcher"), ModLibrary.Scan(game));
+        Check(dhClash.Count == 1 && dhClash[0].Id == "Display Haacks", "switching on Disable Unity Launcher names Display Haacks in the pop-up");
+        Check(ModState.Load(game).ConflictFor(Mod("Disable Unity Launcher"), ModLibrary.Scan(game)) == "Display Haacks", "and the engine names it too");
+        Applier.Apply(game, "display haacks");
+        Check(Read("Mods/DisplayHaacks.dll") == "dh dll" && Read("DQ8MR_Data/globalgamemanagers") == "original ggm", "its DLL placed; the declared file is never placed or backed up");
+        Want("Display Haacks", false);
+        Want("Disable Unity Launcher", true);
+        List<ModInfo> dulClash = ModState.Load(game).ConflictsFor(Mod("Display Haacks"), ModLibrary.Scan(game));
+        Check(dulClash.Count == 1 && dulClash[0].Id == "Disable Unity Launcher", "the other way round: switching on Display Haacks names Disable Unity Launcher");
+        Want("Disable Unity Launcher", false);
+        Check(ModState.Load(game).ConflictsFor(Mod("Display Haacks"), ModLibrary.Scan(game)).Count == 0, "no conflict once the other is off");
+
         Console.WriteLine("Everything off returns the game folder to how it started");
         ModState all = ModState.Load(game);
         foreach (string id in new List<string>(all.Want.Keys)) all.Want[id] = false;

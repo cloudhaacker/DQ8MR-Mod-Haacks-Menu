@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0 (prepared 2026-12-03, on branch next)
+- **Mods that edit a game file in place can now be part of conflict checks.** A mod's `mod.txt` can list such files with `changes = DQ8MR_Data/globalgamemanagers` (several paths separated by commas). Mod Haacks counts them as that mod's files when it looks for conflicts, but never places or backs them up. This is for Display Haacks, which edits `globalgamemanagers` itself to hide the Unity Launcher: switching on Disable Unity Launcher while Display Haacks is on (or the other way round) now brings up the conflict pop-up naming the other mod. Before, Mod Haacks could not see the clash (found by John, 2026-12-03).
+- Loader unchanged (0.4.0).
+
 ## 0.9.0 (prepared 2026-12-03, on branch next) - experiment
 - **Live costume switching.** Mods that only change character files (`DQ8MR_Data/assets/Data/chara/`, like DQ4 Hero or Super High Tension Hair) are switched as soon as you leave the Mods screen, and the party is rebuilt with the toolkit's own `PartyModels.StartReload` (what its Equip screen uses when you change someone's look). At the title screen the files are swapped and show when a save is loaded. The hint says "Costume changes apply when you leave this screen."
 - Other mods (DLLs, globalgamemanagers) still need a restart: use "Restart now to apply".

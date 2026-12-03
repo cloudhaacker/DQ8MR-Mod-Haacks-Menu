@@ -11,7 +11,7 @@ namespace ModHaacks
     // ModHaacks folder with On/Off; the Mod Haacks Loader plugin (loader/) applies the switches at the next start.
     public class ModHaacksMod : MelonMod
     {
-        public const string Version = "0.9.0";
+        public const string Version = "0.10.0";
 
         // Late initialize runs once Unity and the game's own code are ready (the Save Manager starts here too).
         public override void OnLateInitializeMelon()

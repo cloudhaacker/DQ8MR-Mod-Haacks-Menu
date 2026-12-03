@@ -57,6 +57,12 @@ author = Napstio
 nexus = https://www.nexusmods.com/dragonquestviii/mods/3
 ```
 
+A mod that edits a game file itself while the game runs, instead of shipping a replacement (Display Haacks does this to `globalgamemanagers`), can say so, so Mod Haacks can warn about conflicts with mods that replace the same file:
+
+```
+changes = DQ8MR_Data/globalgamemanagers
+```
+
 A mod that arrives as loose files (for example just `c001_high1.unity3d`) shows **Needs setup**: choose it and Mod Haacks suggests where each file goes, or lets you pick a folder.
 
 Switch mods in the game (Misc → Mods, or from the title screen: Settings → Mods); changes apply the next time you start the game. **If you installed a mod by hand before, put the original game files back first**, or Mod Haacks will treat the mod's file as the original.

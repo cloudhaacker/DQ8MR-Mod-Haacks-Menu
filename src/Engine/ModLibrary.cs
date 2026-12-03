@@ -23,6 +23,9 @@ namespace ModHaacks.Engine
         public string Problem;     // why it is Blocked
         public readonly List<ModFile> Files = new List<ModFile>();
         public readonly List<string> Loose = new List<string>(); // files (relative to Content) that need setup
+        // Game files the mod edits in place instead of placing (mod.txt "changes = DQ8MR_Data/globalgamemanagers"), so
+        // the conflict check can see them. Display Haacks edits globalgamemanagers this way (John, 2026-12-03).
+        public readonly List<string> Changes = new List<string>();
     }
 
     // Reads ModHaacks/<mod>/ folders. A managed mod is a folder laid out like the game folder, for example
@@ -31,7 +34,8 @@ namespace ModHaacks.Engine
     // Friendly extras, so most downloads work as they come:
     //   - a DLL at the top of the mod folder goes into Mods/ (Plugins/ if it is a MelonLoader plugin), and so do
     //     top-level folders next to it (a DLL's assets, like Title Language Pack's TitleLanguagePackAssets);
-    //   - mod.txt (name, author, version, description, nexus = link) describes the mod; readme/license/.txt/.md files
+    //   - mod.txt (name, author, version, description, nexus = link) describes the mod; "changes = path, path" lists game
+    //     files it edits in place (counted as its files when looking for conflicts, never placed); readme/license/.txt/.md files
     //     and pictures at the top are never installed.
     // Anything else at the top (a lone c001_high1.unity3d) makes the mod "Needs setup": Mod Haacks suggests where it
     // goes (see Suggest) and moves it into place inside the mod's folder once the player confirms.
@@ -154,6 +158,19 @@ namespace ModHaacks.Engine
                 || ext == ".url" || lower.EndsWith(SafeFiles.TempSuffix);
         }
 
+        // "changes = DQ8MR_Data/globalgamemanagers, ..." (commas or semicolons; either slash). Unsafe paths are skipped.
+        private static void AddChanges(ModInfo m, string value)
+        {
+            foreach (string part in value.Split(',', ';'))
+            {
+                string rel = part.Trim().Replace('\\', '/').Trim('/');
+                if (rel.Length == 0 || rel.Contains(":") || ("/" + rel + "/").Contains("/../")) continue;
+                bool known = false;
+                foreach (string c in m.Changes) if (GamePaths.Compare.Equals(c, rel)) known = true;
+                if (!known) m.Changes.Add(rel);
+            }
+        }
+
         private static void ReadInfo(ModInfo m, string path)
         {
             if (!File.Exists(path)) return;
@@ -170,6 +187,7 @@ namespace ModHaacks.Engine
                 else if (key == "version") m.Version = value;
                 else if (key == "description") m.Description = value;
                 else if (key == "nexus") m.Nexus = value;
+                else if (key == "changes") AddChanges(m, value);
             }
         }
 

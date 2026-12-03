@@ -108,25 +108,41 @@ namespace ModHaacks.Engine
 
         // ---- switching (used by the Mods screen) ----
 
+        // Every game file a mod touches: the files it places, and the ones it says in mod.txt it edits in place.
+        public static List<string> Touches(ModInfo mod)
+        {
+            List<string> all = new List<string>();
+            foreach (ModFile f in mod.Files) all.Add(f.Target);
+            foreach (string c in mod.Changes) all.Add(c);
+            return all;
+        }
+
+        private static bool Shares(List<string> a, List<string> b)
+        {
+            foreach (string x in a)
+            {
+                foreach (string y in b)
+                {
+                    if (GamePaths.Compare.Equals(x, y)) return true;
+                }
+            }
+            return false;
+        }
+
         // The name of a switched-on mod that already changes one of this mod's files, or null if it can be switched on.
         // Checked against what the player switched on, so it works before the restart too.
         public string ConflictFor(ModInfo mod, List<ModInfo> all)
         {
+            List<string> mine = Touches(mod);
             foreach (ModInfo other in all)
             {
                 if (other == mod || !Wants(other.Id)) continue;
-                foreach (ModFile a in mod.Files)
-                {
-                    foreach (ModFile b in other.Files)
-                    {
-                        if (GamePaths.Compare.Equals(a.Target, b.Target)) return other.Name;
-                    }
-                }
+                if (Shares(mine, Touches(other))) return other.Name;
             }
             // A file still placed by a mod that is switched off but not yet removed (until the next start) also counts.
-            foreach (ModFile a in mod.Files)
+            foreach (string t in mine)
             {
-                Placement p = PlacedAt(a.Target);
+                Placement p = PlacedAt(t);
                 if (p != null && !GamePaths.Compare.Equals(p.Mod, mod.Id) && Wants(p.Mod)) return NameOf(p.Mod, all);
             }
             return null;
@@ -136,17 +152,14 @@ namespace ModHaacks.Engine
         public List<ModInfo> ConflictsFor(ModInfo mod, List<ModInfo> all)
         {
             List<ModInfo> found = new List<ModInfo>();
+            List<string> mine = Touches(mod);
             foreach (ModInfo other in all)
             {
                 if (other == mod || !Wants(other.Id)) continue;
-                bool clash = false;
-                foreach (ModFile a in mod.Files)
+                bool clash = Shares(mine, Touches(other));
+                foreach (string t in mine)
                 {
-                    foreach (ModFile b in other.Files)
-                    {
-                        if (GamePaths.Compare.Equals(a.Target, b.Target)) clash = true;
-                    }
-                    Placement p = PlacedAt(a.Target);
+                    Placement p = PlacedAt(t);
                     if (p != null && GamePaths.Compare.Equals(p.Mod, other.Id)) clash = true;
                 }
                 if (clash) found.Add(other);
