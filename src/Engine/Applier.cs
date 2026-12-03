@@ -31,6 +31,13 @@ namespace ModHaacks.Engine
 
         public static Result Apply(string game, string when)
         {
+            return Apply(game, when, null);
+        }
+
+        // only: when given, just the mods it accepts are switched on or off (the Mods screen's live switch of
+        // character files); everything else is left for the next start.
+        public static Result Apply(string game, string when, Predicate<ModInfo> only)
+        {
             Result r = new Result();
             if (!Directory.Exists(GamePaths.Root(game)))
             {
@@ -56,6 +63,7 @@ namespace ModHaacks.Engine
             {
                 ModInfo m;
                 byId.TryGetValue(id, out m);
+                if (only != null && (m == null || !only(m))) continue;
                 bool keep = m != null && s.Wants(id) && m.Status == ModStatus.Ready;
                 foreach (Placement p in s.PlacedBy(id))
                 {
@@ -77,6 +85,7 @@ namespace ModHaacks.Engine
             foreach (ModInfo m in mods)
             {
                 if (!s.Wants(m.Id)) continue;
+                if (only != null && !only(m)) continue;
                 if (m.Status != ModStatus.Ready)
                 {
                     EngineLog.Warn(m.Id + " is switched on but " + Describe(m) + "; leaving it off");

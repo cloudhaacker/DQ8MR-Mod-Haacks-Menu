@@ -213,6 +213,15 @@ class EngineTests
         Applier.Apply(game, "unlocked");
         Check(Read("DQ8MR_Data/assets/Data/chara/c001_skin1.unity3d") == "DQ4 skin" && Read("DQ8MR_Data/assets/Data/chara/c001_high1.unity3d") == "DQ4 hair", "next time it goes in whole");
 
+        Console.WriteLine("Applying only some mods (the live switch of character files)");
+        Want("Title Language Pack", true);
+        Applier.Apply(game, "live", m => m.Files.TrueForAll(f => f.Target.StartsWith("DQ8MR_Data/assets/Data/chara/")));
+        Check(Read("Mods/TitleLanguagePack.dll") == null, "a DLL mod is left for the next start");
+        Applier.Apply(game, "start");
+        Check(Read("Mods/TitleLanguagePack.dll") == "tlp dll", "and placed at the next start");
+        Want("Title Language Pack", false);
+        Applier.Apply(game, "start");
+
         Console.WriteLine("Disable Unity Launcher, and the state file surviving a crash");
         Want("Disable Unity Launcher", true);
         Applier.Apply(game, "exit");

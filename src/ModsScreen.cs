@@ -31,6 +31,7 @@ namespace ModHaacks
         private const int MaxVisible = 8;
         private const string HintIdle = "Left and right switch a mod on or off.";
         private const string HintPending = "Changes apply next time you start the game.";
+        private const string HintLive = "Costume changes apply when you leave this screen.";
         private const string HintNone = "Put mods in the ModHaacks folder next to the game to manage them here.";
 
         // 0.1.0 drew the second A smaller and raised. After seeing it in game (2026-11-29) John chose the plain title
@@ -205,7 +206,17 @@ namespace ModHaacks
         {
             foreach (ModInfo m in _mods)
             {
-                if (m.Status == ModStatus.Ready && _state.Wants(m.Id) != _state.IsApplied(m)) return true;
+                if (m.Status == ModStatus.Ready && !LiveSwitch.Live(m) && _state.Wants(m.Id) != _state.IsApplied(m)) return true;
+            }
+            return false;
+        }
+
+        // Live mods (character files) waiting: they switch when this screen closes.
+        private bool LivePending()
+        {
+            foreach (ModInfo m in _mods)
+            {
+                if (m.Status == ModStatus.Ready && LiveSwitch.Live(m) && _state.Wants(m.Id) != _state.IsApplied(m)) return true;
             }
             return false;
         }
@@ -634,6 +645,7 @@ namespace ModHaacks
                 if (cancel)
                 {
                     MelonLogger.Msg("Mods screen closed (Back)");
+                    LiveSwitch.OnClosed(_mods, _state);
                     return false;
                 }
                 if (dy != 0)
@@ -677,6 +689,7 @@ namespace ModHaacks
             }
             if (!_rows[_cursor].Done) return true;
             MelonLogger.Msg("Mods screen closed (Done)");
+            LiveSwitch.OnClosed(_mods, _state);
             return false;
         }
 
@@ -756,7 +769,7 @@ namespace ModHaacks
                     _hint.clipping = TextClipping.Clip;
                 }
                 string hint = _picking ? FileName(_pickFile) + " goes in: " + Pretty(_pickDir)
-                    : ToolkitUi.Loc(_notice ?? (_mods.Count == 0 ? HintNone : Pending() ? HintPending : HintIdle));
+                    : ToolkitUi.Loc(_notice ?? (_mods.Count == 0 ? HintNone : Pending() ? HintPending : LivePending() ? HintLive : HintIdle));
                 GUI.Label(new Rect(RowX, py + RowTop + shown * RowStep + 4f, RowW, 26f), hint, _hint);
                 if (_popItems != null) DrawPopup(k);
             }

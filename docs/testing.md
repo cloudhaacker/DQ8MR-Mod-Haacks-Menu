@@ -20,6 +20,13 @@ Run on Windows first, then on the AYN Thor (DroidDeck). Send `MelonLoader/Latest
 - [ ] Mouse: with a pop-up open, rows behind it do not light up.
 - [ ] Controller: pop-ups and the list work with the pad (up/down, Confirm, Back).
 
+## Restart and live switching (0.8.0 / 0.9.0)
+- [ ] Switch a DLL mod (e.g. Metal King Armour) → a **Restart now to apply** row appears → Restart now → the game closes and starts again by itself → log: "restarted by Mod Haacks: waited … ms" and the mod loaded.
+- [ ] On the Thor the row reads **Quit now to apply** and only quits.
+- [ ] In game, on the field: switch DQ4 Hero on → hint "Costume changes apply when you leave this screen" → Back out of Mods → does the hero change without restarting? Log lines "live switch: …" and the toolkit's "party models: slot N rebuilt".
+- [ ] Same with DQ4 Hero off (original hero back), and with the conflict "Switch to Super High Tension Hair".
+- [ ] At the title screen: switch DQ4 Hero → load a save → he wears it.
+
 ## Setup of loose files
 - [ ] A mod folder with only loose files shows **Needs setup**.
 - [ ] Choose it → "Where does … go?" → **Put it there** → "… is set up".

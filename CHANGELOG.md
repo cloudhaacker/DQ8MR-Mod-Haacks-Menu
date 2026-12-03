@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0 (prepared 2026-12-03, on branch next) - experiment
+- **Live costume switching.** Mods that only change character files (`DQ8MR_Data/assets/Data/chara/`, like DQ4 Hero or Super High Tension Hair) are switched as soon as you leave the Mods screen, and the party is rebuilt with the toolkit's own `PartyModels.StartReload` (what its Equip screen uses when you change someone's look). At the title screen the files are swapped and show when a save is loaded. The hint says "Costume changes apply when you leave this screen."
+- Other mods (DLLs, globalgamemanagers) still need a restart: use "Restart now to apply".
+
 ## 0.8.0 + Loader 0.4.0 (prepared 2026-12-03, on branch next)
 - **Restart now to apply**: a row that appears when switches are waiting. It asks first ("Restart now" / "Not now", anything unsaved is lost), applies what it can at once, starts a new copy of the game and quits; the new copy's Loader waits for the old one to close (`--modhaacks.waitpid=`) before finishing the switches. Under Wine (AYN Thor) it reads **Quit now to apply** and only quits.
 - Why some mods can never switch live: mod DLLs can't be unloaded once the game has loaded them, and files like globalgamemanagers are read once before any mod runs.
