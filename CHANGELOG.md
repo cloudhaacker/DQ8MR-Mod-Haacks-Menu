@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0 + Loader 0.4.0 (prepared 2026-12-03, on branch next)
+- **Restart now to apply**: a row that appears when switches are waiting. It asks first ("Restart now" / "Not now", anything unsaved is lost), applies what it can at once, starts a new copy of the game and quits; the new copy's Loader waits for the old one to close (`--modhaacks.waitpid=`) before finishing the switches. Under Wine (AYN Thor) it reads **Quit now to apply** and only quits.
+- Why some mods can never switch live: mod DLLs can't be unloaded once the game has loaded them, and files like globalgamemanagers are read once before any mod runs.
+
 ## 0.7.1 (prepared 2026-12-02, on branch next)
 - With a mouse, the rows behind a pop-up no longer light up: while a pop-up is open only its buttons are clickable (the toolkit highlights any registered click area under the mouse).
 

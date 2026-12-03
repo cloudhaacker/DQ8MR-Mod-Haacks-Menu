@@ -134,6 +134,8 @@ namespace ModHaacks
             {
                 if (_state.Wants(m.Id)) on++;
             }
+            // Something switched but not yet applied: offer to restart (Windows) or quit (Wine) right here.
+            if (Pending()) _rows.Add(new Row { Name = ToolkitUi.Loc(Restarter.UnderWine() ? "Quit now to apply" : "Restart now to apply"), Done = true, Act = AskRestart });
             if (on > 0) _rows.Add(new Row { Name = ToolkitUi.Loc("Switch all mods off"), Done = true, Act = AskAllOff });
             _rows.Add(new Row { Name = "Masterpiece Reborn", Value = ToolkitUi.Loc("Required") });
             _rows.Add(new Row { Name = "MelonLoader", Value = "v" + BuildInfo.Version });
@@ -241,6 +243,29 @@ namespace ModHaacks
             _state.Save();
             _notice = null;
             MelonLogger.Msg("switched " + m.Id + (on ? " on" : " off") + " (applies at the next start)");
+            RefreshRows();
+        }
+
+        // Rebuilds the list after a switch (the Restart row comes and goes), keeping the cursor on the same row.
+        private void RefreshRows()
+        {
+            string at = _cursor >= 0 && _cursor < _rows.Count ? _rows[_cursor].Name : null;
+            BuildRows();
+            _cursor = 0;
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].Name == at) { _cursor = i; break; }
+            }
+        }
+
+        private void AskRestart()
+        {
+            bool wine = Restarter.UnderWine();
+            OpenPopup(wine
+                    ? "Quit the game now to apply your changes?\n\nStart it again afterwards. Anything not saved will be lost."
+                    : "Restart the game now to apply your changes?\n\nIt closes and starts again by itself. Anything not saved will be lost.",
+                new[] { wine ? "Quit now" : "Restart now", "Not now" },
+                new Action[] { Restarter.RestartNow, null }, 1);
         }
 
         // "Switch to ...": the conflicting mods go off and this one on, in one save.
@@ -254,6 +279,7 @@ namespace ModHaacks
             _state.Want[m.Id] = true;
             _state.Save();
             MelonLogger.Msg("switched " + m.Id + " on (applies at the next start)");
+            RefreshRows();
         }
 
         private static string Names(List<ModInfo> mods)

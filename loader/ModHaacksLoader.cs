@@ -16,11 +16,40 @@ namespace ModHaacks.Loader
     //     (loaded mod DLLs) simply wait for the next start.
     public class ModHaacksLoader : MelonPlugin
     {
-        public const string Version = "0.3.1";
+        public const string Version = "0.4.0";
 
         public override void OnPreModsLoaded()
         {
+            WaitForOldCopy();
             Run("start");
+        }
+
+        // "Restart now" starts this copy with --modhaacks.waitpid=<old copy>; wait until that one has closed (it may
+        // still be finishing its own switches at exit), so the two never change files at the same time.
+        private static void WaitForOldCopy()
+        {
+            const string arg = "--modhaacks.waitpid=";
+            foreach (string a in Environment.GetCommandLineArgs())
+            {
+                if (!a.StartsWith(arg)) continue;
+                int pid;
+                if (!int.TryParse(a.Substring(arg.Length), out pid)) return;
+                System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+                while (watch.ElapsedMilliseconds < 60000)
+                {
+                    try
+                    {
+                        if (System.Diagnostics.Process.GetProcessById(pid).HasExited) break;
+                    }
+                    catch (Exception)
+                    {
+                        break; // gone
+                    }
+                    System.Threading.Thread.Sleep(200);
+                }
+                MelonLogger.Msg("restarted by Mod Haacks: waited " + watch.ElapsedMilliseconds + " ms for the previous copy (" + pid + ") to close");
+                return;
+            }
         }
 
         public override void OnApplicationQuit()
